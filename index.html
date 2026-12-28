@@ -1,0 +1,600 @@
+<!doctype html>
+<html lang="pt-BR">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description"
+    content="Brisa Café — um refúgio calmo, confortável e silencioso para desacelerar e tomar um bom café presencialmente.">
+  <meta name="theme-color" content="#65382e">
+  <title>Brisa Café — Mais que café, um momento pra você</title>
+
+  <link rel="icon" href="assets/favicon-brisa-cafe.ico" type="image/x-icon">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300..600;1,9..40,400&family=Fraunces:ital,opsz,wght@0,9..144,300..600;1,9..144,400&display=swap"
+    rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+  <a class="skip-link" href="#conceito">Pular para o conteúdo</a>
+
+  <!-- Tela de carregamento líquida com cortina curva -->
+  <div class="page-loader" id="page-loader" aria-hidden="true">
+    <div class="page-loader__inner">
+      <svg class="page-loader__mark" width="110" height="72" viewBox="0 0 110 72" fill="none" aria-hidden="true">
+        <defs>
+          <clipPath id="loader-wave-clip">
+            <path id="loader-wave-path" d="M0,72 L110,72 L110,72 L0,72 Z" />
+          </clipPath>
+        </defs>
+        <g stroke="rgba(236,220,157,0.32)" stroke-width="2.5" stroke-linecap="round">
+          <path d="M22 46 A33 33 0 0 1 88 46" />
+          <path d="M10 54 Q34 40 55 54 T100 54" />
+          <path d="M55 38 Q62 28 54 18" />
+        </g>
+        <g clip-path="url(#loader-wave-clip)" stroke="#ecdc9d" stroke-width="3.2" stroke-linecap="round">
+          <path d="M22 46 A33 33 0 0 1 88 46" />
+          <path d="M10 54 Q34 40 55 54 T100 54" />
+          <path d="M55 38 Q62 28 54 18" />
+        </g>
+      </svg>
+      <span class="page-loader__pct" id="page-loader-pct">0%</span>
+      <span class="page-loader__label">Preparando o ambiente…</span>
+    </div>
+    <svg class="page-loader__curve" viewBox="0 0 400 26" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0,0 L400,0 L400,6 Q200,26 0,6 Z" fill="#48251d" />
+    </svg>
+  </div>
+
+  <!-- Navegação editorial em 2 colunas (referencias/navbar.png) -->
+  <header class="site-header on-dark" id="site-header">
+    <div class="wrap site-header__inner">
+      <a class="brand-mark" href="#hero" aria-label="Brisa Café — voltar ao início">
+        <img src="assets/logo-brisa-cafe.png" alt="Brisa Café" width="38" height="28">
+      </a>
+
+      <nav class="site-nav" aria-label="Navegação principal">
+        <ul class="site-nav__col">
+          <li><a href="#conceito">Conceito</a></li>
+          <li><a href="#cafes">Cafés</a></li>
+        </ul>
+        <ul class="site-nav__col">
+          <li><a href="#como-chegar">Como chegar</a></li>
+          <li><a href="#rodape">Contatos</a></li>
+        </ul>
+      </nav>
+
+      <a class="nav-cta" href="#como-chegar">
+        <svg class="lucide" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0" />
+          <circle cx="12" cy="10" r="3" />
+        </svg>
+        <span>Ver como chegar</span>
+      </a>
+    </div>
+  </header>
+
+  <main>
+    <!-- =====================================================
+         1. HERO — Fachada com a porta abrindo no scroll
+         ===================================================== -->
+    <section class="hero on-dark" id="hero" aria-label="Apresentação da Brisa Café">
+      <div class="hero__sticky">
+        <div class="hero__media" aria-hidden="true">
+          <video id="hero-video" class="hero__video" src="assets/video-da-hero.mp4" muted playsinline preload="auto"
+            tabindex="-1"></video>
+          <div class="hero__veil"></div>
+        </div>
+
+        <div class="hero__content wrap">
+          <div class="hero__branding">
+            <div class="hero__headline">
+              <p class="hero__eyebrow">Mais que café, um momento pra você.</p>
+              <h1 class="hero__title">Brisa Café</h1>
+            </div>
+          </div>
+
+          <div class="hero__scroll-hint" id="hero-scroll-hint" aria-hidden="true">
+            <span>Role devagar para abrir a porta</span>
+            <span class="hero__scroll-line"></span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================
+         2. CONCEITO E LUGAR — Portal circular -> Text Fill + Cápsulas -> 3D Interno
+         ===================================================== -->
+    <section class="concept on-dark" id="conceito" aria-labelledby="concept-heading">
+      <div class="concept__track" id="concept-track">
+        <div class="concept__sticky" id="concept-sticky">
+          <!-- Camada 1: Ambiente interno 3D interativo (só libera após o texto) -->
+          <div class="interior-stage" id="interior-stage" data-interactive="false"
+            aria-label="Prévia interativa do ambiente interno da Brisa Café">
+            <canvas id="interior-canvas" class="interior-canvas" width="1280" height="720"
+              aria-label="Representação tridimensional estilizada do interior da Brisa Café com cadeiras confortáveis, mesas de madeira, luz quente e plantas"></canvas>
+
+            <div class="interior-ui" id="interior-ui" aria-hidden="true">
+              <div class="interior-ui__header">
+                <span class="status-pill">Prévia conceitual · 3D final em produção</span>
+                <p class="interior-ui__hint">Arraste com calma para explorar o ambiente</p>
+              </div>
+
+              <div class="interior-ui__footer">
+                <div class="interior-ui__controls" role="group" aria-label="Ângulos do ambiente interno">
+                  <button type="button" class="chip-btn is-active" data-view="geral">Visão geral</button>
+                  <button type="button" class="chip-btn" data-view="poltronas">Poltronas</button>
+                  <button type="button" class="chip-btn" data-view="balcao">Balcão</button>
+                  <button type="button" class="chip-btn" data-view="janela">Luz da tarde</button>
+                </div>
+
+                <div class="interior-ui__traits">
+                  <div class="trait-item">
+                    <h3>Cadeiras confortáveis</h3>
+                    <p>Assentos macios para ficar o tempo que precisar, com a mente tranquila.</p>
+                  </div>
+                  <div class="trait-item">
+                    <h3>Luz quente</h3>
+                    <p>Iluminação baixa e acolhedora, pensada para descansar os olhos.</p>
+                  </div>
+                  <div class="trait-item">
+                    <h3>Ambiente silencioso</h3>
+                    <p>Um espaço seguro longe do barulho da rua, feito para desacelerar.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Camada 2: Overlay terroso que cobre o 3D enquanto o texto é preenchido -->
+          <div class="concept__overlay" id="concept-overlay" aria-hidden="true"></div>
+
+          <!-- Camada 3: Texto centralizado com Scroll-Driven Text Fill + Cápsulas inline -->
+          <div class="concept__text-layer" id="concept-text-layer">
+            <p class="kicker">Conceito e lugar</p>
+            <h2 class="concept__fill-text" id="concept-heading">
+              <span class="fill-row">
+                <span class="fill-line" data-fill-index="0">Lá fora, o dia corre.</span>
+              </span>
+              <span class="fill-row">
+                <span class="fill-line" data-fill-index="1">Aqui dentro,</span>
+                <span class="inline-capsule" data-capsule-index="0" aria-hidden="true">
+                  <span class="inline-capsule__media">
+                    <img src="assets/cliente-estudando.jpeg" alt="" decoding="async">
+                  </span>
+                </span>
+                <span class="fill-line" data-fill-index="2">o tempo desacelera.</span>
+              </span>
+              <span class="fill-row">
+                <span class="fill-line" data-fill-index="3">Luz quente,</span>
+                <span class="inline-capsule" data-capsule-index="1" aria-hidden="true">
+                  <span class="inline-capsule__media">
+                    <img src="assets/cliente-refletindo.jpeg" alt="" decoding="async">
+                  </span>
+                </span>
+                <span class="fill-line" data-fill-index="4">cadeiras confortáveis</span>
+              </span>
+              <span class="fill-row">
+                <span class="fill-line" data-fill-index="5">e silêncio</span>
+                <span class="inline-capsule" data-capsule-index="2" aria-hidden="true">
+                  <span class="inline-capsule__media">
+                    <img src="assets/clientes-conversando.jpeg" alt="" decoding="async">
+                  </span>
+                </span>
+                <span class="fill-line" data-fill-index="6">para colocar a mente no lugar.</span>
+              </span>
+            </h2>
+            <p class="concept__caption" id="concept-caption">
+              Continue rolando para revelar o espaço.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================
+         3. CAFÉS — Fundo 100% madeira + xícara 3D interativa + lista hairline + música opcional
+         ===================================================== -->
+    <section class="coffees on-dark overlap-section" id="cafes" aria-labelledby="coffees-heading">
+      <div class="coffees__inner wrap">
+        <div class="section-header">
+          <p class="kicker">Cafés</p>
+          <h2 id="coffees-heading">Escolha o ritmo do seu café</h2>
+          <p class="section-intro">
+            Quatro preparos pensados para acompanhar uma pausa tranquila. Selecione um café, mexa devagar com a colher
+            e, se quiser, ative a música ambiente.
+          </p>
+        </div>
+
+        <div class="coffees__layout">
+          <!-- Palco da xícara interativa -->
+          <div class="cup-stage" aria-label="Prévia interativa da xícara de café com colher">
+            <div class="cup-stage__top">
+              <span class="status-pill">Prévia interativa · modelo 3D em produção</span>
+              <button type="button" class="ambient-pill" id="audio-toggle" aria-pressed="false"
+                aria-label="Ativar música ambiente suave">
+                <span class="eq-bars" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+                <span class="audio-toggle__label">Ouvir música ambiente</span>
+              </button>
+            </div>
+
+            <div class="cup-canvas-wrap">
+              <canvas id="cup-canvas" class="cup-canvas" width="640" height="560" role="img"
+                aria-label="Xícara vista de cima com café selecionado e colher interativa para mexer"></canvas>
+              <p class="cup-stage__hint" id="cup-hint">
+                Gire a colher sobre a xícara ou use o botão abaixo
+              </p>
+            </div>
+
+            <div class="cup-stage__bottom">
+              <button type="button" class="btn btn--light" id="stir-button">
+                <svg class="lucide" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M10 2v2" />
+                  <path d="M14 2v2" />
+                  <path d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1" />
+                  <path d="M6 2v2" />
+                </svg>
+                Mexer o café
+              </button>
+
+              <div class="audio-volume" id="audio-volume-wrap" hidden>
+                <svg class="lucide" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" />
+                  <path d="M16 9a5 5 0 0 1 0 6" />
+                </svg>
+                <label for="audio-volume">Volume</label>
+                <input id="audio-volume" type="range" min="0" max="100" value="35">
+              </div>
+            </div>
+
+            <audio id="cafe-audio" src="assets/musica-para-um-cafe.mp3" loop preload="metadata"></audio>
+
+            <p class="cup-stage__note">
+              Trilha oficial da seção Cafés. Controle opcional para ouvir no seu ritmo.
+            </p>
+          </div>
+
+          <!-- Painel editorial do cardápio com varredura vertical unidirecional -->
+          <div class="coffee-menu" aria-label="Cardápio de cafés">
+            <div class="editorial-list" role="tablist" aria-label="Tipos de café">
+              <button type="button" class="editorial-list__item coffee-option is-active" role="tab"
+                aria-selected="true" data-coffee="latte">
+                <span class="editorial-list__fill" aria-hidden="true"></span>
+                <span class="editorial-list__name">Latte</span>
+                <span class="editorial-list__price">R$ 16,00</span>
+              </button>
+
+              <button type="button" class="editorial-list__item coffee-option" role="tab"
+                aria-selected="false" data-coffee="cappuccino">
+                <span class="editorial-list__fill" aria-hidden="true"></span>
+                <span class="editorial-list__name">Cappuccino</span>
+                <span class="editorial-list__price">R$ 16,00</span>
+              </button>
+
+              <button type="button" class="editorial-list__item coffee-option" role="tab"
+                aria-selected="false" data-coffee="flat-white">
+                <span class="editorial-list__fill" aria-hidden="true"></span>
+                <span class="editorial-list__name">Flat White</span>
+                <span class="editorial-list__price">R$ 17,00</span>
+              </button>
+
+              <button type="button" class="editorial-list__item coffee-option" role="tab"
+                aria-selected="false" data-coffee="mocha">
+                <span class="editorial-list__fill" aria-hidden="true"></span>
+                <span class="editorial-list__name">Mocha</span>
+                <span class="editorial-list__price">R$ 19,00</span>
+              </button>
+            </div>
+
+            <article class="coffee-detail" id="coffee-detail" aria-live="polite">
+              <div class="coffee-detail__head">
+                <h3 id="coffee-name">Latte</h3>
+                <span class="coffee-detail__price" id="coffee-price">R$ 16,00</span>
+              </div>
+              <p class="coffee-detail__desc" id="coffee-desc">
+                O mais acolhedor. Muito leite vaporizado, textura macia e sabor suave, que convida a demorar na mesa.
+              </p>
+
+              <dl class="coffee-profile">
+                <div class="coffee-profile__item">
+                  <dt>Textura</dt>
+                  <dd id="coffee-texture">Macia e aveludada</dd>
+                </div>
+                <div class="coffee-profile__item">
+                  <dt>Momento</dt>
+                  <dd id="coffee-moment">Para demorar na mesa</dd>
+                </div>
+              </dl>
+            </article>
+
+            <p class="service-note">
+              Atendimento exclusivamente presencial na cafeteria. Não fazemos entrega nem pedidos online.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================
+         4. COMO CHEGAR — Mapa editorial aberto (secao-de-mapa.jpg) + curvatura exclusiva no fim
+         ===================================================== -->
+    <section class="directions overlap-section" id="como-chegar" aria-labelledby="directions-heading">
+      <div class="directions__inner wrap">
+        <div class="map-canvas-stage" aria-label="Mapa ilustrativo e informações de como chegar à Brisa Café">
+          <!-- Camada do mapa aberto ao fundo -->
+          <div class="map-canvas-stage__bg" id="map-viewport">
+            <svg id="fictional-map" class="fictional-map" viewBox="0 0 900 540" preserveAspectRatio="xMidYMid slice"
+              role="img"
+              aria-label="Mapa ilustrativo fictício mostrando a localização da Brisa Café em destaque e pontos de referência próximos">
+              <defs>
+                <pattern id="paper-grain" width="24" height="24" patternUnits="userSpaceOnUse">
+                  <circle cx="4" cy="4" r="0.8" fill="#b58963" opacity="0.22" />
+                  <circle cx="16" cy="14" r="0.7" fill="#9a7254" opacity="0.18" />
+                </pattern>
+              </defs>
+
+              <!-- Fundo terroso claro -->
+              <rect x="0" y="0" width="900" height="540" fill="#e6d3bd" />
+              <rect x="0" y="0" width="900" height="540" fill="url(#paper-grain)" />
+
+              <!-- Área verde suave (Praça Serena) -->
+              <path d="M475 340 Q530 305 595 345 Q620 390 570 432 Q510 452 475 405 Z" fill="#d4c4a8" opacity="0.85" />
+              <circle cx="535" cy="378" r="18" fill="#c2b296" opacity="0.7" />
+              <circle cx="572" cy="396" r="14" fill="#c2b296" opacity="0.6" />
+
+              <!-- Malha urbana leve -->
+              <g stroke="#efe2cf" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" fill="none">
+                <path d="M0 110 L900 110" />
+                <path d="M0 245 L900 245" />
+                <path d="M0 390 L900 390" />
+                <path d="M470 0 L470 540" />
+                <path d="M645 0 L645 540" />
+                <path d="M810 0 L810 540" />
+                <path d="M470 390 L810 185" />
+              </g>
+
+              <g stroke="#d3bc9f" stroke-width="1.2" fill="none" opacity="0.75">
+                <path d="M380 175 L900 175" />
+                <path d="M380 318 L900 318" />
+                <path d="M558 0 L558 540" />
+                <path d="M728 0 L728 540" />
+              </g>
+
+              <!-- Nomes fictícios discretos -->
+              <g fill="#745142" font-family="DM Sans, sans-serif" font-size="11" letter-spacing="1.1" opacity="0.82">
+                <text x="562" y="102">ALAMEDA DAS SOMBRAS</text>
+                <text x="668" y="330">RUA DA BRISA</text>
+                <text x="506" y="452">PRAÇA SERENA</text>
+              </g>
+
+              <!-- Rotas destacáveis até a Brisa Café (715, 210) -->
+              <g id="map-routes" fill="none" stroke="#65382e" stroke-width="3.6" stroke-linecap="round"
+                stroke-linejoin="round" stroke-dasharray="8 8">
+                <path id="route-praca" class="map-route is-active" d="M558 390 L645 390 L645 245 L715 210" />
+                <path id="route-onibus" class="map-route" d="M645 110 L645 245 L715 210" />
+                <path id="route-estacao" class="map-route" d="M470 318 L645 318 L645 245 L715 210" />
+              </g>
+
+              <!-- Pontos de referência (menores e em caramelo #b58963, com área de toque >= 44px) -->
+              <g class="map-pin" data-point="praca" tabindex="0" role="button"
+                aria-label="Praça Serena — cerca de 4 min a pé">
+                <circle cx="558" cy="390" r="26" fill="transparent" />
+                <circle cx="558" cy="390" r="17" fill="#b58963" opacity="0.24" />
+                <circle cx="558" cy="390" r="8" fill="#b58963" stroke="#e6d3bd" stroke-width="2.5" />
+                <text x="558" y="420" text-anchor="middle" fill="#361e18" font-family="DM Sans, sans-serif"
+                  font-size="11.5" font-weight="500">Praça Serena</text>
+              </g>
+
+              <g class="map-pin" data-point="onibus" tabindex="0" role="button"
+                aria-label="Ponto de ônibus — cerca de 3 min a pé">
+                <circle cx="645" cy="110" r="26" fill="transparent" />
+                <circle cx="645" cy="110" r="17" fill="#b58963" opacity="0.24" />
+                <circle cx="645" cy="110" r="8" fill="#b58963" stroke="#e6d3bd" stroke-width="2.5" />
+                <text x="645" y="88" text-anchor="middle" fill="#361e18" font-family="DM Sans, sans-serif"
+                  font-size="11.5" font-weight="500">Ponto de ônibus</text>
+              </g>
+
+              <g class="map-pin" data-point="estacao" tabindex="0" role="button"
+                aria-label="Estação Central — cerca de 7 min a pé">
+                <circle cx="470" cy="318" r="26" fill="transparent" />
+                <circle cx="470" cy="318" r="17" fill="#b58963" opacity="0.24" />
+                <circle cx="470" cy="318" r="8" fill="#b58963" stroke="#e6d3bd" stroke-width="2.5" />
+                <text x="470" y="346" text-anchor="middle" fill="#361e18" font-family="DM Sans, sans-serif"
+                  font-size="11.5" font-weight="500">Estação Central</text>
+              </g>
+
+              <!-- Destino principal: Brisa Café em destaque hierárquico máximo -->
+              <g class="map-pin map-pin--main" data-point="brisa" tabindex="0" role="button"
+                aria-label="Brisa Café — destino principal">
+                <circle cx="715" cy="210" r="40" fill="#65382e" opacity="0.1" class="pulse-ring" />
+                <circle cx="715" cy="210" r="26" fill="#65382e" opacity="0.18" />
+                <circle cx="715" cy="210" r="18" fill="#65382e" stroke="#e6d3bd" stroke-width="3" />
+                <path d="M708 214 Q715 203 722 214" fill="none" stroke="#ecdc9d" stroke-width="1.8"
+                  stroke-linecap="round" />
+                <path d="M715 208 Q718 202 714 198" fill="none" stroke="#ecdc9d" stroke-width="1.5"
+                  stroke-linecap="round" />
+                <rect x="655" y="154" width="120" height="30" rx="15" fill="#65382e" />
+                <text x="715" y="173" text-anchor="middle" fill="#ecdc9d" font-family="DM Sans, sans-serif"
+                  font-size="11" font-weight="600" letter-spacing="1.2">BRISA CAFÉ</text>
+              </g>
+            </svg>
+          </div>
+
+          <!-- Degradê suave fundindo texto e mapa -->
+          <div class="map-canvas-stage__fade" aria-hidden="true"></div>
+
+          <!-- Controles de zoom discretos no canto superior direito -->
+          <div class="map-controls" role="group" aria-label="Controles do mapa">
+            <button type="button" class="icon-only" id="map-zoom-in" aria-label="Aproximar mapa">+</button>
+            <button type="button" class="icon-only" id="map-zoom-out" aria-label="Afastar mapa">−</button>
+            <button type="button" class="map-chip map-chip--compact" id="map-reset">Centralizar</button>
+          </div>
+
+          <!-- Coluna editorial à esquerda -->
+          <div class="map-canvas-stage__left">
+            <div>
+              <p class="kicker">Como chegar · Mapa fictício sem API</p>
+              <h2 class="directions__title" id="directions-heading">Chegue sem pressa<br>à Brisa Café.</h2>
+              <p class="directions__lead">
+                Escolha um ponto de referência próximo para visualizar o trajeto ilustrativo até o nosso espaço.
+              </p>
+
+              <div class="map-selectors route-buttons" role="group" aria-label="Escolher ponto de partida no mapa">
+                <button type="button" class="map-chip is-active" data-route="praca">Praça Serena</button>
+                <button type="button" class="map-chip" data-route="onibus">Ponto de ônibus</button>
+                <button type="button" class="map-chip" data-route="estacao">Estação Central</button>
+              </div>
+
+              <div class="route-readout" aria-live="polite">
+                <p class="route-readout__title" id="map-point-title">Da Praça Serena até a Brisa Café</p>
+                <p class="route-readout__desc" id="map-point-desc">
+                  Caminhada ilustrativa de cerca de 4 minutos saindo da praça pela Alameda das Sombras. Clique em outro
+                  ponto no mapa ou acima para comparar.
+                </p>
+              </div>
+            </div>
+
+            <div class="map-summary-bar">
+              <div class="map-summary-bar__stat">
+                <span>Caminhada</span>
+                <strong id="map-point-time">~4 min a pé</strong>
+              </div>
+              <div class="map-summary-bar__stat">
+                <span>Endereço</span>
+                <strong>Rua das Brisas, 128 · Jardim Sereno</strong>
+              </div>
+              <div class="map-summary-bar__stat">
+                <span>Atendimento</span>
+                <strong>Presencial · sem entrega</strong>
+              </div>
+              <a class="btn btn--dark map-summary-bar__cta" href="#rodape">Ver contatos</a>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Curvatura exclusiva de fim de seção (achata 1:1 com a rolagem até linha reta) -->
+      <div class="directions-curve" aria-hidden="true">
+        <svg viewBox="0 0 1440 90" preserveAspectRatio="none">
+          <path id="directions-curve-path" d="M0,76 Q720,0 1440,76 L1440,90 L0,90 Z" fill="#48251d" />
+        </svg>
+      </div>
+    </section>
+  </main>
+
+  <!-- =====================================================
+       5. RODAPÉ EDITORIAL — Inspirado em referencias/footer.png
+       ===================================================== -->
+  <footer class="site-footer on-dark overlap-section" id="rodape">
+    <div class="wrap">
+      <div class="site-footer__top">
+        <div>
+          <p class="site-footer__label">Visite-nos</p>
+          <p class="site-footer__invite">Passe<br>por aqui</p>
+        </div>
+
+        <div>
+          <p class="site-footer__label">Endereço</p>
+          <p class="site-footer__serif-val">
+            Rua das Brisas, 128<br>
+            Jardim Sereno · Vila Serena – PA<br>
+            27472-223
+          </p>
+        </div>
+
+        <div>
+          <p class="site-footer__label">Contato</p>
+          <ul class="site-footer__contact-list">
+            <li>
+              <a href="mailto:brisacafe21@gmail.com">
+                <svg class="lucide" viewBox="0 0 24 24" aria-hidden="true">
+                  <rect width="20" height="16" x="2" y="4" rx="2" />
+                  <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+                </svg>
+                <span>brisacafe21@gmail.com</span>
+              </a>
+            </li>
+            <li>
+              <a href="https://wa.me/5501123456789" target="_blank" rel="noopener noreferrer">
+                <svg class="lucide" viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10" />
+                  <polyline points="12 6 12 12 16 14" />
+                </svg>
+                <span>(01) 12345-6789</span>
+              </a>
+            </li>
+            <li>
+              <a href="https://instagram.com/BrisaCafé" target="_blank" rel="noopener noreferrer">
+                <svg class="lucide" viewBox="0 0 24 24" aria-hidden="true">
+                  <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
+                  <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+                  <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
+                </svg>
+                <span>@BrisaCafé</span>
+              </a>
+            </li>
+          </ul>
+        </div>
+
+        <div>
+          <p class="site-footer__label">Horários</p>
+          <ul class="hours-list">
+            <li><span>Segunda-feira</span><span>Fechado</span></li>
+            <li><span>Terça a sexta</span><span>08h às 20h</span></li>
+            <li><span>Sábado</span><span>08h às 21h</span></li>
+            <li><span>Domingo</span><span>09h às 18h</span></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="site-footer__mid">
+        <div>
+          <p class="site-footer__label">Navegação</p>
+          <ul>
+            <li><a href="#hero">Início</a></li>
+            <li><a href="#conceito">Conceito e lugar</a></li>
+            <li><a href="#cafes">Cardápio de cafés</a></li>
+            <li><a href="#como-chegar">Como chegar</a></li>
+          </ul>
+        </div>
+
+        <div>
+          <p class="site-footer__label">Acompanhe</p>
+          <ul>
+            <li><a href="https://instagram.com/BrisaCafé" target="_blank" rel="noopener noreferrer">Instagram · BrisaCafé</a></li>
+            <li><a href="https://wa.me/5501123456789" target="_blank" rel="noopener noreferrer">WhatsApp</a></li>
+            <li><a href="#como-chegar">Mapa ilustrativo</a></li>
+          </ul>
+        </div>
+
+        <div>
+          <p class="site-footer__label">Atendimento</p>
+          <ul>
+            <li>Exclusivamente presencial</li>
+            <li>Sem entrega ou pedido online</li>
+            <li>Sem formulários ou cadastro</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="site-footer__wordmark" aria-hidden="true">Brisa Café</div>
+
+      <div class="site-footer__bottom">
+        <span>Brisa Café · Mais que café, um momento pra você.</span>
+        <span>Desacelere.</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Bibliotecas de experiência (Lenis, GSAP + ScrollTrigger, Three.js) -->
+  <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.18/dist/lenis.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.min.js" defer></script>
+  <script src="script.js" defer></script>
+</body>
+
+</html>
