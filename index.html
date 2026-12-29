@@ -19,50 +19,44 @@
 </head>
 
 <body>
-  <a class="skip-link" href="#conceito">Pular para o conteúdo</a>
-
-  <!-- Tela de carregamento líquida com cortina curva -->
+  <!-- Tela de carregamento líquida com cortina curva (referencias/Documentação_Técnica_tela-de-carregamento.pdf) -->
   <div class="page-loader" id="page-loader" aria-hidden="true">
-    <div class="page-loader__inner">
-      <svg class="page-loader__mark" width="110" height="72" viewBox="0 0 110 72" fill="none" aria-hidden="true">
-        <defs>
-          <clipPath id="loader-wave-clip">
-            <path id="loader-wave-path" d="M0,72 L110,72 L110,72 L0,72 Z" />
-          </clipPath>
-        </defs>
-        <g stroke="rgba(236,220,157,0.32)" stroke-width="2.5" stroke-linecap="round">
-          <path d="M22 46 A33 33 0 0 1 88 46" />
-          <path d="M10 54 Q34 40 55 54 T100 54" />
-          <path d="M55 38 Q62 28 54 18" />
-        </g>
-        <g clip-path="url(#loader-wave-clip)" stroke="#ecdc9d" stroke-width="3.2" stroke-linecap="round">
-          <path d="M22 46 A33 33 0 0 1 88 46" />
-          <path d="M10 54 Q34 40 55 54 T100 54" />
-          <path d="M55 38 Q62 28 54 18" />
-        </g>
-      </svg>
-      <span class="page-loader__pct" id="page-loader-pct">0%</span>
-      <span class="page-loader__label">Preparando o ambiente…</span>
+    <svg class="page-loader__defs" width="0" height="0" aria-hidden="true" focusable="false">
+      <defs>
+        <clipPath id="loader-wave-clip" clipPathUnits="objectBoundingBox">
+          <path id="loader-wave-path" d="M0,1 L1,1 L1,1 L0,1 Z" />
+        </clipPath>
+      </defs>
+    </svg>
+
+    <div class="page-loader__mark" id="page-loader-mark">
+      <img class="page-loader__logo page-loader__logo--ghost" src="assets/logo-brisa-cafe.png" alt="" width="2304" height="1728" decoding="sync">
+      <div class="page-loader__fill">
+        <img class="page-loader__logo page-loader__logo--solid" src="assets/logo-brisa-cafe.png" alt="Brisa Café" width="2304" height="1728" decoding="sync">
+      </div>
     </div>
-    <svg class="page-loader__curve" viewBox="0 0 400 26" preserveAspectRatio="none" aria-hidden="true">
-      <path d="M0,0 L400,0 L400,6 Q200,26 0,6 Z" fill="#48251d" />
+
+    <div class="page-loader__footer" id="page-loader-footer">
+      <span class="page-loader__label">Preparando o ambiente…</span>
+      <span class="page-loader__pct" id="page-loader-pct">000</span>
+    </div>
+
+    <svg class="page-loader__curve" viewBox="0 0 400 40" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0,0 L400,0 L400,4 Q200,40 0,4 Z" fill="#48251d" />
     </svg>
   </div>
 
-  <!-- Navegação editorial em 2 colunas (referencias/navbar.png) -->
+  <!-- Navegação editorial com menu vertical (referencias/header.png) -->
   <header class="site-header on-dark" id="site-header">
     <div class="wrap site-header__inner">
       <a class="brand-mark" href="#hero" aria-label="Brisa Café — voltar ao início">
-        <img src="assets/logo-brisa-cafe.png" alt="Brisa Café" width="38" height="28">
+        <img src="assets/logo-brisa-cafe.png" alt="Brisa Café" width="44" height="32">
       </a>
 
       <nav class="site-nav" aria-label="Navegação principal">
-        <ul class="site-nav__col">
-          <li><a href="#conceito">Conceito</a></li>
+        <ul class="site-nav__list">
+          <li><a href="#conceito">O ambiente</a></li>
           <li><a href="#cafes">Cafés</a></li>
-        </ul>
-        <ul class="site-nav__col">
-          <li><a href="#como-chegar">Como chegar</a></li>
           <li><a href="#rodape">Contatos</a></li>
         </ul>
       </nav>
@@ -74,8 +68,51 @@
         </svg>
         <span>Ver como chegar</span>
       </a>
+
+      <button type="button" class="nav-toggle" id="nav-toggle" aria-expanded="false"
+        aria-controls="mobile-menu" aria-label="Abrir menu de navegação">Menu</button>
     </div>
   </header>
+
+  <!-- Gaveta editorial em tela cheia com cortina curva (mobile) -->
+  <div class="mobile-menu" id="mobile-menu" role="dialog" aria-modal="true"
+    aria-label="Menu de navegação" aria-hidden="true">
+    <div class="mobile-menu__top">
+      <a class="mobile-menu__brand" href="#hero" aria-label="Brisa Café — voltar ao início">
+        <img src="assets/logo-brisa-cafe.png" alt="Brisa Café" width="44" height="32">
+      </a>
+
+      <button type="button" class="mobile-menu__close" id="mobile-menu-close"
+        aria-label="Fechar menu de navegação">
+        <svg class="lucide" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M18 6 6 18" />
+          <path d="m6 6 12 12" />
+        </svg>
+      </button>
+    </div>
+
+    <nav class="mobile-menu__nav" aria-label="Navegação mobile">
+      <ul class="mobile-menu__list">
+        <li><a href="#conceito">O ambiente</a></li>
+        <li><a href="#cafes">Cafés</a></li>
+        <li><a href="#rodape">Contatos</a></li>
+      </ul>
+    </nav>
+
+    <div class="mobile-menu__footer">
+      <a class="mobile-menu__cta" href="#como-chegar">
+        <svg class="lucide" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0" />
+          <circle cx="12" cy="10" r="3" />
+        </svg>
+        <span>Ver como chegar</span>
+      </a>
+    </div>
+
+    <svg class="mobile-menu__curve" viewBox="0 0 400 40" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0,0 L400,0 L400,4 Q200,40 0,4 Z" fill="#48251d" />
+    </svg>
+  </div>
 
   <main>
     <!-- =====================================================
@@ -106,7 +143,7 @@
     </section>
 
     <!-- =====================================================
-         2. CONCEITO E LUGAR — Portal circular -> Text Fill + Cápsulas -> 3D Interno
+         2. O AMBIENTE — Portal circular -> Text Fill + Cápsulas -> 3D Interno
          ===================================================== -->
     <section class="concept on-dark" id="conceito" aria-labelledby="concept-heading">
       <div class="concept__track" id="concept-track">
@@ -149,42 +186,54 @@
             </div>
           </div>
 
-          <!-- Camada 2: Overlay terroso que cobre o 3D enquanto o texto é preenchido -->
-          <div class="concept__overlay" id="concept-overlay" aria-hidden="true"></div>
+          <!-- Camada 2: Overlay terroso com luz quente difusa e poeira dourada sutil -->
+          <div class="concept__overlay" id="concept-overlay" aria-hidden="true">
+            <canvas class="concept__dust" id="concept-dust" aria-hidden="true"></canvas>
+          </div>
 
           <!-- Camada 3: Texto centralizado com Scroll-Driven Text Fill + Cápsulas inline -->
           <div class="concept__text-layer" id="concept-text-layer">
-            <p class="kicker">Conceito e lugar</p>
+            <p class="kicker" id="concept-kicker">O ambiente</p>
             <h2 class="concept__fill-text" id="concept-heading">
-              <span class="fill-row">
-                <span class="fill-line" data-fill-index="0">Lá fora, o dia corre.</span>
-              </span>
-              <span class="fill-row">
-                <span class="fill-line" data-fill-index="1">Aqui dentro,</span>
-                <span class="inline-capsule" data-capsule-index="0" aria-hidden="true">
-                  <span class="inline-capsule__media">
-                    <img src="assets/cliente-estudando.jpeg" alt="" decoding="async">
+              <span class="concept__act concept__act--questions" id="concept-act-1">
+                <span class="fill-row">
+                  <span class="fill-line" data-fill-index="0">Quão valioso é uma hora</span>
+                  <span class="inline-capsule" data-capsule-index="0" aria-hidden="true">
+                    <span class="inline-capsule__media">
+                      <img src="assets/cliente-estudando.jpeg" alt="" decoding="async">
+                    </span>
                   </span>
+                  <span class="fill-line" data-fill-index="1"><em>sem barulho</em>?</span>
                 </span>
-                <span class="fill-line" data-fill-index="2">o tempo desacelera.</span>
-              </span>
-              <span class="fill-row">
-                <span class="fill-line" data-fill-index="3">Luz quente,</span>
-                <span class="inline-capsule" data-capsule-index="1" aria-hidden="true">
-                  <span class="inline-capsule__media">
-                    <img src="assets/cliente-refletindo.jpeg" alt="" decoding="async">
+                <span class="fill-row">
+                  <span class="fill-line" data-fill-index="2">Quanto dura uma</span>
+                  <span class="inline-capsule" data-capsule-index="1" aria-hidden="true">
+                    <span class="inline-capsule__media">
+                      <img src="assets/clientes-conversando.jpeg" alt="" decoding="async">
+                    </span>
                   </span>
+                  <span class="fill-line" data-fill-index="3">conversa <em>sem pressa</em>?</span>
                 </span>
-                <span class="fill-line" data-fill-index="4">cadeiras confortáveis</span>
-              </span>
-              <span class="fill-row">
-                <span class="fill-line" data-fill-index="5">e silêncio</span>
-                <span class="inline-capsule" data-capsule-index="2" aria-hidden="true">
-                  <span class="inline-capsule__media">
-                    <img src="assets/clientes-conversando.jpeg" alt="" decoding="async">
+                <span class="fill-row">
+                  <span class="fill-line" data-fill-index="4">Até onde vai um</span>
+                  <span class="inline-capsule" data-capsule-index="2" aria-hidden="true">
+                    <span class="inline-capsule__media">
+                      <img src="assets/cliente-refletindo.jpeg" alt="" decoding="async">
+                    </span>
                   </span>
+                  <span class="fill-line" data-fill-index="5">pensamento <em>sem interrupção</em>?</span>
                 </span>
-                <span class="fill-line" data-fill-index="6">para colocar a mente no lugar.</span>
+              </span>
+              <span class="concept__act concept__act--manifesto" id="concept-act-2">
+                <span class="fill-row fill-row--closing">
+                  <span class="fill-line" data-fill-index="6">Essa é a Brisa Café: uma cafeteria</span>
+                </span>
+                <span class="fill-row">
+                  <span class="fill-line" data-fill-index="7">de <em>calma, aconchego e acolhimento</em>,</span>
+                </span>
+                <span class="fill-row">
+                  <span class="fill-line" data-fill-index="8">onde o café acompanha o <em>seu tempo</em>.</span>
+                </span>
               </span>
             </h2>
             <p class="concept__caption" id="concept-caption">
@@ -555,7 +604,7 @@
           <p class="site-footer__label">Navegação</p>
           <ul>
             <li><a href="#hero">Início</a></li>
-            <li><a href="#conceito">Conceito e lugar</a></li>
+            <li><a href="#conceito">O ambiente</a></li>
             <li><a href="#cafes">Cardápio de cafés</a></li>
             <li><a href="#como-chegar">Como chegar</a></li>
           </ul>

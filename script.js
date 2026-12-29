@@ -13,6 +13,11 @@
   const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
   const lerp = (start, end, amount) => start + (end - start) * amount;
 
+  if ("scrollRestoration" in history) {
+    history.scrollRestoration = "manual";
+  }
+  window.scrollTo(0, 0);
+
   if (hasGsap) {
     gsap.registerPlugin(ScrollTrigger);
   }
@@ -27,6 +32,7 @@
       wheelMultiplier: 1,
       smoothWheel: true
     });
+    lenisInstance.scrollTo(0, { immediate: true });
 
     if (hasGsap) {
       lenisInstance.on("scroll", ScrollTrigger.update);
@@ -51,6 +57,17 @@
     return heroEl ? Math.max(1, heroEl.offsetHeight - window.innerHeight) : window.innerHeight;
   };
 
+  // Progresso exato de tlConcept onde o Ato 1 já está visível na tela (logo na entrada esfumaçada)
+  let conceptAct1ReadyProgress = 0.056;
+
+  const getConceptLandingScroll = () => {
+    const heroRunway = getHeroRunway();
+    const trackEl = document.getElementById("concept-track");
+    if (!trackEl) return heroRunway;
+    const conceptRange = Math.max(0, trackEl.offsetHeight - window.innerHeight * 2 - heroRunway);
+    return Math.round(heroRunway + conceptRange * conceptAct1ReadyProgress);
+  };
+
   // Obtém a posição real da seção no fluxo do documento (ignora deslocamento sticky e top negativo)
   const getSectionFlowTop = (el) => {
     if (window.getComputedStyle(el).position !== "sticky") {
@@ -66,6 +83,59 @@
     return Math.max(0, Math.round(top));
   };
 
+  // Gaveta editorial com cortina curva (mobile/tablet)
+  const navToggle = document.getElementById("nav-toggle");
+  const mobileMenu = document.getElementById("mobile-menu");
+  const mobileMenuClose = document.getElementById("mobile-menu-close");
+  let isMobileMenuOpen = false;
+
+  const setMobileMenuOpen = (open) => {
+    if (!mobileMenu || !navToggle || isMobileMenuOpen === open) return;
+    isMobileMenuOpen = open;
+    mobileMenu.classList.toggle("is-open", open);
+    mobileMenu.setAttribute("aria-hidden", String(!open));
+    navToggle.setAttribute("aria-expanded", String(open));
+    document.documentElement.style.overflow = open ? "hidden" : "";
+    if (lenisInstance) {
+      if (open) {
+        lenisInstance.stop();
+      } else {
+        lenisInstance.start();
+      }
+    }
+    if (open) {
+      mobileMenuClose?.focus({ preventScroll: true });
+    }
+  };
+
+  if (navToggle && mobileMenu) {
+    navToggle.addEventListener("click", () => setMobileMenuOpen(true));
+    mobileMenuClose?.addEventListener("click", () => setMobileMenuOpen(false));
+
+    mobileMenu.querySelectorAll('a[href^="#"]').forEach((link) => {
+      link.addEventListener("click", () => {
+        setMobileMenuOpen(false);
+      });
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && isMobileMenuOpen) {
+        setMobileMenuOpen(false);
+        navToggle.focus({ preventScroll: true });
+      }
+    });
+
+    window.addEventListener(
+      "resize",
+      () => {
+        if (window.innerWidth > 640 && isMobileMenuOpen) {
+          setMobileMenuOpen(false);
+        }
+      },
+      { passive: true }
+    );
+  }
+
   // Rolagem suave para links internos sem conflitar com o Lenis
   document.querySelectorAll('a[href^="#"]').forEach((anchor) => {
     anchor.addEventListener("click", (e) => {
@@ -74,10 +144,14 @@
       const target = document.querySelector(id);
       if (!target) return;
       e.preventDefault();
-      // No modo portal, #conceito fica totalmente aberto logo após a faixa do Hero
+      // Remove o foco após clique com mouse/toque para não bloquear a ocultação reativa do header
+      if (e.detail > 0 && (anchor.closest("#site-header") || anchor.closest("#mobile-menu"))) {
+        anchor.blur();
+      }
+      // No modo portal, navega direto para o ponto em que o Ato 1 de #conceito já aparece na tela
       const destination =
         id === "#conceito" && isPortalMode()
-          ? getHeroRunway()
+          ? getConceptLandingScroll()
           : id === "#hero"
             ? 0
             : getSectionFlowTop(target);
@@ -99,48 +173,153 @@
   };
 
   /* -------------------------------------------------------------------
-     2. Tela de carregamento líquida com cortina curva (GSAP Timeline)
+     2. Tela de carregamento líquida com cortina curva
+     (referencias/Documentação_Técnica_tela-de-carregamento.pdf)
+     Onda em loop independente do progresso não linear + saída em fases.
      ------------------------------------------------------------------- */
   const pageLoader = document.getElementById("page-loader");
+  const loaderMark = document.getElementById("page-loader-mark");
+  const loaderFooter = document.getElementById("page-loader-footer");
   const loaderPct = document.getElementById("page-loader-pct");
   const loaderWavePath = document.getElementById("loader-wave-path");
 
+  const formatLoaderPct = (value) => String(clamp(Math.round(value), 0, 100)).padStart(3, "0");
+
+  const resetToHero = () => {
+    window.scrollTo(0, 0);
+    if (lenisInstance) {
+      lenisInstance.scrollTo(0, { immediate: true });
+    }
+  };
+
   if (pageLoader) {
+    resetToHero();
+
     if (prefersReducedMotion) {
       pageLoader.classList.add("is-gone");
-    } else if (hasGsap && loaderPct && loaderWavePath) {
+    } else if (hasGsap && loaderPct && loaderWavePath && loaderMark && loaderFooter) {
+      document.documentElement.style.overflow = "hidden";
+      lenisInstance?.stop();
+
       const loaderState = { p: 0 };
-      const tlLoader = gsap.timeline({
-        onComplete: () => {
-          pageLoader.classList.add("is-gone");
+      let waveActive = true;
+      let waveRafId = 0;
+      let wavePhase = 0;
+      let lastWaveTime = performance.now();
+
+      // Constrói uma única onda contínua (coordenadas normalizadas 0..1)
+      // atravessando todo o logo oficial de ponta a ponta.
+      const updateWaveClip = (now) => {
+        if (!waveActive) return;
+        const dt = Math.min(0.05, (now - lastWaveTime) / 1000);
+        lastWaveTime = now;
+        wavePhase += dt * 4.4;
+
+        const progress = clamp(loaderState.p, 0, 1);
+        // Margem de 0.06 garante cobertura total do topo/base da imagem no 0% e 100%
+        const level = 1.04 - progress * 1.1;
+        const amp = progress >= 0.995 ? 0 : 0.048 * Math.min(1, (1 - progress) * 8);
+
+        const y = (offset) => (level + Math.sin(wavePhase + offset) * amp).toFixed(4);
+        loaderWavePath.setAttribute(
+          "d",
+          `M-0.05,${y(0)} Q0.20,${y(1.6)} 0.45,${y(3.1)} T0.95,${y(4.7)} T1.10,${y(6.2)} L1.10,1.08 L-0.05,1.08 Z`
+        );
+
+        waveRafId = window.requestAnimationFrame(updateWaveClip);
+      };
+
+      const startExitSequence = () => {
+        // Garante que o usuário veja a Hero ao final da tela de carregamento
+        resetToHero();
+
+        const tlExit = gsap.timeline({
+          onComplete: () => {
+            waveActive = false;
+            window.cancelAnimationFrame(waveRafId);
+            pageLoader.classList.add("is-gone");
+            resetToHero();
+          }
+        });
+
+        tlExit
+          // Fase 3: Confirmação (onda some, marca sólida, breve pausa estática)
+          .to({}, { duration: 0.36 })
+          // Fase 4.1: Marca central desaparece primeiro subindo levemente
+          .to(loaderMark, {
+            opacity: 0,
+            y: -14,
+            duration: 0.38,
+            ease: "power2.out"
+          })
+          // Fase 4.2: Contador e status se apagam logo depois
+          .to(
+            loaderFooter,
+            {
+              opacity: 0,
+              duration: 0.28,
+              ease: "power2.out"
+            },
+            "-=0.12"
+          )
+          // Fase 4.3: Respiro com painel vazio antes da cortina
+          .to({}, { duration: 0.18 })
+          // Libera rolagem e abre a cortina curva para cima
+          .add(() => {
+            pageLoader.classList.add("is-open");
+            document.documentElement.style.overflow = "";
+            lenisInstance?.start();
+            resetToHero();
+          })
+          // Fase 5: Cortina sobe revelando a Hero de baixo para cima
+          .to(pageLoader, {
+            yPercent: -120,
+            duration: 0.95,
+            ease: "power3.inOut"
+          });
+      };
+
+      // Acompanha carregamento real dos recursos com fallback seguro
+      const resourcesReady = new Promise((resolve) => {
+        if (document.readyState === "complete") {
+          resolve();
+          return;
         }
+        const finish = () => {
+          window.clearTimeout(fallbackTimer);
+          resolve();
+        };
+        const fallbackTimer = window.setTimeout(finish, 2200);
+        window.addEventListener("load", finish, { once: true });
       });
 
-      tlLoader
-        .to(loaderState, {
-          p: 1,
-          duration: 1.35,
-          ease: "power2.inOut",
-          onUpdate: () => {
-            const p = loaderState.p;
-            const y = 72 - p * 66;
-            const t = performance.now() * 0.008;
-            const amp = p < 0.99 ? 3.4 : 0;
-            const w1 = y + Math.sin(t) * amp;
-            const w2 = y + Math.cos(t + 1.2) * amp;
-            loaderWavePath.setAttribute(
-              "d",
-              `M0,${w1.toFixed(1)} Q35,${w2.toFixed(1)} 70,${w1.toFixed(1)} T110,${w2.toFixed(1)} L110,72 L0,72 Z`
-            );
-            loaderPct.textContent = `${Math.round(p * 100)}%`;
-          }
-        })
+      const syncPct = () => {
+        loaderPct.textContent = formatLoaderPct(loaderState.p * 100);
+      };
+
+      waveRafId = window.requestAnimationFrame(updateWaveClip);
+
+      // Fase 2: Progresso não linear com pausas, saltos secos e subidas fluidas
+      const tlProgress = gsap.timeline({
+        onUpdate: syncPct
+      });
+
+      tlProgress
+        .to(loaderState, { p: 0.17, duration: 0.34, ease: "power3.out" })
+        .to({}, { duration: 0.28 })
+        .to(loaderState, { p: 0.44, duration: 0.26, ease: "power4.out" })
         .to({}, { duration: 0.24 })
-        .add(() => pageLoader.classList.add("is-open"))
-        .to(pageLoader, {
-          yPercent: -112,
-          duration: 0.9,
-          ease: "power3.out"
+        .to(loaderState, { p: 0.76, duration: 0.42, ease: "power2.inOut" })
+        .add(() => {
+          resourcesReady.then(() => {
+            gsap.to(loaderState, {
+              p: 1,
+              duration: 0.34,
+              ease: "power3.out",
+              onUpdate: syncPct,
+              onComplete: startExitSequence
+            });
+          });
         });
     } else {
       pageLoader.classList.add("is-gone");
@@ -161,6 +340,10 @@
   const conceptSticky = document.getElementById("concept-sticky");
   const conceptOverlay = document.getElementById("concept-overlay");
   const conceptTextLayer = document.getElementById("concept-text-layer");
+  const conceptKicker = document.getElementById("concept-kicker");
+  const conceptAct1 = document.getElementById("concept-act-1");
+  const conceptAct2 = document.getElementById("concept-act-2");
+  const conceptDust = document.getElementById("concept-dust");
   const conceptCaption = document.getElementById("concept-caption");
   const fillLines = Array.from(document.querySelectorAll(".fill-line"));
   const inlineCapsules = Array.from(document.querySelectorAll(".inline-capsule__media"));
@@ -198,6 +381,141 @@
     onVideoReady();
   } else {
     heroVideo.addEventListener("loadedmetadata", onVideoReady, { once: true });
+  }
+
+  /* -------------------------------------------------------------------
+     4.0 Ocultação e reexibição reativa do header pela direção do scroll
+     Modulação exclusiva de opacidade no contêiner, sem deslocamento.
+     ------------------------------------------------------------------- */
+  if (siteHeader) {
+    let lastScrollY = Math.max(0, window.scrollY || document.documentElement.scrollTop || 0);
+    let headerTicking = false;
+
+    const navLinks = Array.from(
+      document.querySelectorAll('.site-nav__list a[href^="#"], .mobile-menu__list a[href^="#"]')
+    );
+    let currentActiveNavId = null;
+
+    const setActiveNav = (id) => {
+      if (currentActiveNavId === id) return;
+      currentActiveNavId = id;
+      navLinks.forEach((link) => {
+        const isActive = link.getAttribute("href") === id;
+        link.classList.toggle("is-active", isActive);
+        if (isActive) {
+          link.setAttribute("aria-current", "true");
+        } else {
+          link.removeAttribute("aria-current");
+        }
+      });
+    };
+
+    const updateActiveNav = () => {
+      if (navLinks.length === 0) return;
+      const probeY = window.innerHeight * 0.45;
+      const maxScroll = Math.max(
+        0,
+        document.documentElement.scrollHeight - window.innerHeight
+      );
+      const scrollY = Math.max(
+        0,
+        window.scrollY || document.documentElement.scrollTop || 0
+      );
+
+      // Se o usuário chegou ao fim da página, destaca "Contatos" mesmo que o rodapé seja mais curto
+      if (footerSection && maxScroll > 0 && scrollY >= maxScroll - 8) {
+        setActiveNav("#rodape");
+        return;
+      }
+
+      if (footerSection && footerSection.getBoundingClientRect().top <= probeY) {
+        setActiveNav("#rodape");
+        return;
+      }
+
+      if (directionsSection && directionsSection.getBoundingClientRect().top <= probeY) {
+        setActiveNav("");
+        return;
+      }
+
+      if (cafesSection && cafesSection.getBoundingClientRect().top <= probeY) {
+        setActiveNav("#cafes");
+        return;
+      }
+
+      if (conceptSection) {
+        const portalOpen = conceptSection.classList.contains("is-portal-open");
+        const inConceptFlow = !isPortalMode() && conceptSection.getBoundingClientRect().top <= probeY;
+        if (portalOpen || inConceptFlow) {
+          setActiveNav("#conceito");
+          return;
+        }
+      }
+
+      setActiveNav("");
+    };
+
+    const updateHeaderTheme = () => {
+      if (!directionsSection) return;
+      const headerRect = siteHeader.getBoundingClientRect();
+      const sampleY = Math.max(24, headerRect.top + headerRect.height * 0.5);
+      const dirRect = directionsSection.getBoundingClientRect();
+      const footerRect = footerSection ? footerSection.getBoundingClientRect() : null;
+
+      const overDirections = dirRect.top <= sampleY && dirRect.bottom > sampleY;
+      const overFooter = footerRect ? footerRect.top <= sampleY : false;
+      const useLightTheme = overDirections && !overFooter;
+
+      siteHeader.classList.toggle("on-light", useLightTheme);
+      siteHeader.classList.toggle("on-dark", !useLightTheme);
+    };
+
+    const updateHeaderVisibility = () => {
+      headerTicking = false;
+      const currentScrollY = Math.max(
+        0,
+        window.scrollY || document.documentElement.scrollTop || 0
+      );
+
+      updateHeaderTheme();
+      updateActiveNav();
+
+      if (currentScrollY <= 0) {
+        siteHeader.classList.remove("is-hidden");
+        lastScrollY = 0;
+        return;
+      }
+
+      if (currentScrollY > lastScrollY) {
+        siteHeader.classList.add("is-hidden");
+      } else if (currentScrollY < lastScrollY) {
+        siteHeader.classList.remove("is-hidden");
+      }
+
+      lastScrollY = currentScrollY;
+    };
+
+    const scheduleHeaderUpdate = () => {
+      if (!headerTicking) {
+        headerTicking = true;
+        window.requestAnimationFrame(updateHeaderVisibility);
+      }
+    };
+
+    updateHeaderTheme();
+    updateActiveNav();
+    if (lenisInstance) {
+      lenisInstance.on("scroll", scheduleHeaderUpdate);
+    }
+    window.addEventListener("scroll", scheduleHeaderUpdate, { passive: true });
+    window.addEventListener(
+      "resize",
+      () => {
+        updateHeaderTheme();
+        updateActiveNav();
+      },
+      { passive: true }
+    );
   }
 
   /* -------------------------------------------------------------------
@@ -255,14 +573,45 @@
       updateOverlapOffsets();
       ScrollTrigger.addEventListener("refreshInit", updateOverlapOffsets);
 
-      // Estado inicial do portal e da leitura de Conceito e lugar
+      // Estado inicial do portal e da leitura de O ambiente
       gsap.set(conceptSticky, {
         clipPath: "circle(0% at 50% 50%)",
         pointerEvents: "none"
       });
       gsap.set(conceptTextLayer, { opacity: 0, y: 14 });
 
-      let conceptTextShown = false;
+      // Controle único e determinístico da camada de texto do conceito:
+      // separa o fade-in automático da abertura do portal (portalReveal.v)
+      // do fade-out sincronizado ao scroll para o 3D (conceptExit),
+      // evitando conflitos de overwrite ou captura de estado intermediário ao pular seções.
+      const portalReveal = { v: 0 };
+      let conceptExit = 0;
+      let heroFullyOpen = false;
+      let portalRevealTween = null;
+
+      const applyConceptTextState = () => {
+        if (!conceptTextLayer) return;
+        const opacity = portalReveal.v * (1 - conceptExit);
+        const y = (1 - portalReveal.v) * 14 - conceptExit * 22;
+        gsap.set(conceptTextLayer, { opacity, y });
+      };
+
+      const setPortalRevealTarget = (open, instant = false) => {
+        if (heroFullyOpen === open && !instant) return;
+        heroFullyOpen = open;
+        portalRevealTween?.kill();
+        if (instant) {
+          portalReveal.v = open ? 1 : 0;
+          applyConceptTextState();
+          return;
+        }
+        portalRevealTween = gsap.to(portalReveal, {
+          v: open ? 1 : 0,
+          duration: open ? 0.48 : 0.2,
+          ease: open ? "power2.out" : "power2.in",
+          onUpdate: applyConceptTextState
+        });
+      };
 
       // 4.3 HERO + PORTAL CIRCULAR — Vídeo da fachada + saída do texto + expansão do portal
       const heroState = { door: 0 };
@@ -283,25 +632,7 @@
             }
 
             // Assim que o portal cobre os 4 cantos, revela o texto automaticamente (sem exigir mais scroll)
-            if (fullyOpen && !conceptTextShown) {
-              conceptTextShown = true;
-              gsap.to(conceptTextLayer, {
-                opacity: 1,
-                y: 0,
-                duration: 0.48,
-                ease: "power2.out",
-                overwrite: "auto"
-              });
-            } else if (!fullyOpen && conceptTextShown) {
-              conceptTextShown = false;
-              gsap.to(conceptTextLayer, {
-                opacity: 0,
-                y: 14,
-                duration: 0.2,
-                ease: "power2.in",
-                overwrite: "auto"
-              });
-            }
+            setPortalRevealTarget(fullyOpen);
           }
         }
       });
@@ -331,19 +662,33 @@
           0.36
         );
 
-      // 4.4 CONCEITO E LUGAR — Scroll-Driven Text Fill + Cápsulas no parágrafo + Overlay + 3D Interno
+      // 4.4 O AMBIENTE — Aparição/Saída de Texto Esfumaçado (Ato 1 → Ato 2) + Text Fill + 3D Interno
+      // Especificação: referencias/Documentacao_Tecnica_Animação de Aparição do Texto Esfumaçado.pdf
+      const act1Rows = conceptAct1 ? Array.from(conceptAct1.querySelectorAll(".fill-row")) : [];
+      const act2Rows = conceptAct2 ? Array.from(conceptAct2.querySelectorAll(".fill-row")) : [];
+
       const conceptSequence = [
+        { type: "smokyIn", act: conceptAct1, rows: act1Rows },
         { type: "line", el: fillLines[0] },
-        { type: "line", el: fillLines[1] },
         { type: "capsule", el: inlineCapsules[0] },
+        { type: "line", el: fillLines[1] },
         { type: "line", el: fillLines[2] },
-        { type: "line", el: fillLines[3] },
         { type: "capsule", el: inlineCapsules[1] },
+        { type: "line", el: fillLines[3] },
         { type: "line", el: fillLines[4] },
-        { type: "line", el: fillLines[5] },
         { type: "capsule", el: inlineCapsules[2] },
-        { type: "line", el: fillLines[6] }
-      ].filter((item) => Boolean(item.el));
+        { type: "line", el: fillLines[5] },
+        { type: "smokyOut", act: conceptAct1, rows: act1Rows },
+        { type: "smokyIn", act: conceptAct2, rows: act2Rows },
+        { type: "line", el: fillLines[6] },
+        { type: "line", el: fillLines[7] },
+        { type: "line", el: fillLines[8] },
+        { type: "smokyOut", act: conceptAct2, rows: act2Rows }
+      ].filter((item) =>
+        item.type === "smokyIn" || item.type === "smokyOut"
+          ? Boolean(item.act && item.rows.length)
+          : Boolean(item.el)
+      );
 
       const tlConcept = gsap.timeline({
         defaults: { ease: "none" },
@@ -353,12 +698,22 @@
           start: () => `top+=${getHeroRunway()} top`,
           // Reserva o último 100vh da faixa para #conceito ficar fixo enquanto #cafes sobe por cima
           end: () => `bottom-=${window.innerHeight * 2} top`,
-          scrub: 0.45,
+          scrub: 1.35,
           invalidateOnRefresh: true,
           onUpdate: (self) => {
             const p = self.progress;
-            interiorRevealed = p > 0.57;
-            const interactiveReady = p >= 0.72;
+            // Se o usuário já avançou pela faixa de #conceito (ex.: salto pela navbar),
+            // garante que o estado de abertura do portal esteja consolidado em 1.
+            if (p >= 0.25 && portalReveal.v < 1) {
+              setPortalRevealTarget(true, true);
+            }
+            // Ambos os atos já entram e saem via efeito esfumaçado; mantém a camada base ativa até o 3D
+            conceptExit = clamp((p - 0.77) / 0.06, 0, 1);
+            applyConceptTextState();
+
+            interiorRevealed = p > 0.72;
+            // Só libera e exibe a UI de interação depois que a máscara (0.76 -> 0.86) sumir totalmente
+            const interactiveReady = p >= 0.87;
             interiorStage.setAttribute("data-interactive", String(interactiveReady));
             interiorUI.classList.toggle("is-visible", interactiveReady);
             interiorUI.setAttribute("aria-hidden", String(!interactiveReady));
@@ -366,25 +721,136 @@
         }
       });
 
-      const stepDur = 0.54 / Math.max(1, conceptSequence.length);
-      conceptSequence.forEach((item, index) => {
-        const at = index * stepDur;
-        if (item.type === "line") {
-          tlConcept.to(item.el, { "--line-fill": "100%", duration: stepDur }, at);
-        } else {
-          tlConcept.to(item.el, { "--cap-w": "100%", "--cap-o": 1, duration: stepDur }, at);
+      // Pesos: linhas preenchem devagar; cápsulas abrem rápido; entrada/saída esfumaçadas mais suaves
+      const getStepWeight = (item) => {
+        if (item.type === "capsule") return 0.38;
+        if (item.type === "smokyIn") return 1.28;
+        if (item.type === "smokyOut") return 1.28;
+        return 1;
+      };
+      const totalWeight = conceptSequence.reduce((sum, item) => sum + getStepWeight(item), 0);
+      const fillWindow = 0.78;
+      // Atualiza o ponto exato de chegada ao clicar em "O ambiente" (frame final da entrada do Ato 1)
+      conceptAct1ReadyProgress = (1.28 / Math.max(1, totalWeight)) * fillWindow * 0.88;
+      let cursor = 0;
+
+      // Estado latente inicial: ambos os atos ocultos com desfoque suave, escala reduzida e abaixo do eixo
+      if (conceptAct1) {
+        gsap.set(conceptAct1, { scale: 0.92, y: 22, transformOrigin: "center center" });
+      }
+      if (act1Rows.length) {
+        gsap.set(act1Rows, { opacity: 0, filter: "blur(14px)" });
+      }
+      if (conceptAct2) {
+        gsap.set(conceptAct2, { scale: 0.92, y: 22, transformOrigin: "center center" });
+      }
+      if (act2Rows.length) {
+        gsap.set(act2Rows, { opacity: 0, filter: "blur(14px)" });
+      }
+
+      // Luz quente de fundo acompanha suavemente a altura da leitura
+      if (conceptOverlay) {
+        tlConcept.fromTo(
+          conceptOverlay,
+          { "--glow-y": "30%" },
+          { "--glow-y": "68%", duration: fillWindow, ease: "none" },
+          0
+        );
+      }
+
+      // Helpers de materialização/dissolução esfumaçada com defasagem entre linhas
+      // immediateRender: false evita que tweens posteriores sobrescrevam o estado inicial (progress = 0)
+      const addSmokyIn = (act, rows, startAt, dur) => {
+        tlConcept.fromTo(
+          act,
+          { scale: 0.92, y: 22 },
+          { scale: 1, y: 0, duration: dur, ease: "power1.inOut", immediateRender: false },
+          startAt
+        );
+        const lineDur = dur * 0.74;
+        const staggerSpan = rows.length > 1 ? dur - lineDur : 0;
+        const staggerStep = rows.length > 1 ? staggerSpan / (rows.length - 1) : 0;
+        rows.forEach((row, i) => {
+          tlConcept.fromTo(
+            row,
+            { opacity: 0, filter: "blur(14px)" },
+            { opacity: 1, filter: "blur(0px)", duration: lineDur, ease: "power1.inOut", immediateRender: false },
+            startAt + i * staggerStep
+          );
+        });
+      };
+
+      const addSmokyOut = (act, rows, startAt, dur, extraFadeEl = null) => {
+        tlConcept.fromTo(
+          act,
+          { scale: 1, y: 0 },
+          { scale: 0.92, y: 22, duration: dur, ease: "power1.inOut", immediateRender: false },
+          startAt
+        );
+        const lineDur = dur * 0.74;
+        const staggerSpan = rows.length > 1 ? dur - lineDur : 0;
+        const staggerStep = rows.length > 1 ? staggerSpan / (rows.length - 1) : 0;
+        // Defasagem espelhada na saída: última linha dissolve antes da primeira
+        rows
+          .slice()
+          .reverse()
+          .forEach((row, i) => {
+            tlConcept.fromTo(
+              row,
+              { opacity: 1, filter: "blur(0px)" },
+              { opacity: 0, filter: "blur(14px)", duration: lineDur, ease: "power1.inOut", immediateRender: false },
+              startAt + i * staggerStep
+            );
+          });
+        // A tag "O AMBIENTE" acompanha a saída esfumaçada do segundo parágrafo
+        if (extraFadeEl) {
+          tlConcept.fromTo(
+            extraFadeEl,
+            { opacity: 1, filter: "blur(0px)", y: 0 },
+            { opacity: 0, filter: "blur(10px)", y: 10, duration: dur * 0.85, ease: "power1.inOut", immediateRender: false },
+            startAt + dur * 0.15
+          );
         }
+      };
+
+      if (conceptKicker) {
+        gsap.set(conceptKicker, { opacity: 1, filter: "blur(0px)", y: 0 });
+      }
+
+      conceptSequence.forEach((item) => {
+        const dur = (getStepWeight(item) / Math.max(1, totalWeight)) * fillWindow;
+        if (item.type === "smokyIn") {
+          addSmokyIn(item.act, item.rows, cursor, dur);
+        } else if (item.type === "smokyOut") {
+          addSmokyOut(
+            item.act,
+            item.rows,
+            cursor,
+            dur,
+            item.act === conceptAct2 ? conceptKicker : null
+          );
+        } else if (item.type === "line") {
+          tlConcept.fromTo(
+            item.el,
+            { "--line-fill": "-18%" },
+            { "--line-fill": "120%", duration: dur, immediateRender: false },
+            cursor
+          );
+        } else if (item.type === "capsule") {
+          tlConcept.fromTo(
+            item.el,
+            { "--cap-w": "0%", "--cap-o": 0, "--cap-p": 0 },
+            { "--cap-w": "100%", "--cap-o": 1, "--cap-p": 1, duration: dur, immediateRender: false },
+            cursor
+          );
+        }
+        cursor += dur;
       });
 
       tlConcept
         .to(conceptCaption, { opacity: 0, duration: 0.45 }, 0)
-        .to(
-          conceptTextLayer,
-          { opacity: 0, y: -22, duration: 0.14, immediateRender: false },
-          0.54
-        )
-        .to(conceptOverlay, { opacity: 0, duration: 0.22 }, 0.58)
-        .to({}, { duration: 0.2 }, 0.8);
+        .to(conceptOverlay, { opacity: 0, duration: 0.1 }, 0.76)
+        .to({}, { duration: 0.06 }, 0.86);
 
       // 4.5 ENTRADA ASCENDENTE SOBREPOSTA (Conceito -> Cafés -> Como chegar -> Rodapé)
       // Enquanto #cafes sobe por cima do 3D fixo de #conceito, o interior recua suavemente em profundidade
@@ -1411,6 +1877,11 @@
       }
     }
 
+    // Poeira dourada à luz da tarde (Canvas 2D leve, apenas quando #conceito está visível)
+    if (conceptDust && !prefersReducedMotion && visibility.concept && !interiorRevealed) {
+      drawConceptDust(timeSec);
+    }
+
     // Ambiente 3D: só renderiza quando visível e após o overlay começar a abrir
     if (visibility.concept && interiorRevealed) {
       curYaw = lerp(curYaw, targetYaw, 0.075);
@@ -1428,6 +1899,60 @@
       }
       drawCupScene(timeSec);
     }
+  };
+
+  // Poeira dourada sutil à luz da tarde sobre o fundo de "O ambiente"
+  const dustCtx = conceptDust ? conceptDust.getContext("2d") : null;
+  let dustWidth = 0;
+  let dustHeight = 0;
+  const ambientDustMotes = Array.from({ length: 18 }, (_, i) => ({
+    x: (i * 0.6180339887) % 1,
+    y: (i * 0.3819660113 + 0.13) % 1,
+    r: 0.9 + (i % 4) * 0.48,
+    alpha: 0.08 + (i % 5) * 0.04,
+    driftX: 0.004 + (i % 3) * 0.0022,
+    driftY: 0.007 + (i % 4) * 0.0028,
+    phase: i * 1.37
+  }));
+
+  const resizeConceptDust = () => {
+    if (!conceptDust || !dustCtx) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    dustWidth = conceptDust.clientWidth || window.innerWidth;
+    dustHeight = conceptDust.clientHeight || window.innerHeight;
+    conceptDust.width = Math.round(dustWidth * dpr);
+    conceptDust.height = Math.round(dustHeight * dpr);
+    dustCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  };
+
+  if (conceptDust && !prefersReducedMotion) {
+    resizeConceptDust();
+    window.addEventListener("resize", resizeConceptDust, { passive: true });
+  }
+
+  let lastDustTime = 0;
+  const drawConceptDust = (timeSec) => {
+    if (!dustCtx || !dustWidth || !dustHeight) return;
+    const dt = lastDustTime ? Math.min(0.05, timeSec - lastDustTime) : 0.016;
+    lastDustTime = timeSec;
+    const scrollBoost = lenisInstance ? clamp(Math.abs(lenisInstance.velocity || 0) * 0.06, 0, 2.2) : 0;
+
+    dustCtx.clearRect(0, 0, dustWidth, dustHeight);
+
+    ambientDustMotes.forEach((m) => {
+      m.x = (m.x + m.driftX * dt * (1 + scrollBoost * 0.35) + 1) % 1;
+      m.y = (m.y - m.driftY * dt * (1 + scrollBoost * 0.65) + 1) % 1;
+      const sway = Math.sin(timeSec * 0.45 + m.phase) * 14;
+      const twinkle = 0.72 + Math.sin(timeSec * 0.7 + m.phase * 1.3) * 0.28;
+
+      const px = m.x * dustWidth + sway;
+      const py = m.y * dustHeight;
+
+      dustCtx.beginPath();
+      dustCtx.arc(px, py, m.r, 0, Math.PI * 2);
+      dustCtx.fillStyle = `rgba(246, 233, 184, ${(m.alpha * twinkle).toFixed(3)})`;
+      dustCtx.fill();
+    });
   };
 
   if (hasGsap) {
