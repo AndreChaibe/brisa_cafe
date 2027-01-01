@@ -62,11 +62,13 @@
       </nav>
 
       <a class="nav-cta" href="#como-chegar">
-        <svg class="lucide" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0" />
-          <circle cx="12" cy="10" r="3" />
-        </svg>
-        <span>Ver como chegar</span>
+        <span class="nav-cta__label">Ver como chegar</span>
+        <span class="nav-cta__icon" aria-hidden="true">
+          <svg class="lucide nav-cta__pin" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0" />
+            <circle cx="12" cy="10" r="3" />
+          </svg>
+        </span>
       </a>
 
       <button type="button" class="nav-toggle" id="nav-toggle" aria-expanded="false"
@@ -152,35 +154,129 @@
           <div class="interior-stage" id="interior-stage" data-interactive="false"
             aria-label="Prévia interativa do ambiente interno da Brisa Café">
             <canvas id="interior-canvas" class="interior-canvas" width="1280" height="720"
-              aria-label="Representação tridimensional estilizada do interior da Brisa Café com cadeiras confortáveis, mesas de madeira, luz quente e plantas"></canvas>
+              aria-label="Tour 3D interativo do interior da Brisa Café com balcão ripado, mesas, poltronas, sofá, plantas e iluminação quente"></canvas>
 
             <div class="interior-ui" id="interior-ui" aria-hidden="true">
-              <div class="interior-ui__header">
-                <span class="status-pill">Prévia conceitual · 3D final em produção</span>
-                <p class="interior-ui__hint">Arraste com calma para explorar o ambiente</p>
+              <div class="interior-ui__header wrap">
+                <div class="interior-ui__header-actions">
+                  <div class="interior-audio-row">
+                    <button type="button" class="interior-icon-circle interior-audio-circle" id="interior-audio-toggle"
+                      aria-pressed="false" aria-label="Ativar som ambiente do tour 3D" title="Ativar som ambiente">
+                      <svg class="lucide icon-sound-on" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" />
+                        <path d="M16 9a5 5 0 0 1 0 6" />
+                        <path d="M19.364 18.364a9 9 0 0 0 0-12.728" />
+                      </svg>
+                      <svg class="lucide icon-sound-off" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" />
+                        <line x1="22" x2="16" y1="9" y2="15" />
+                        <line x1="16" x2="22" y1="9" y2="15" />
+                      </svg>
+                    </button>
+                    <p class="interior-ui__hint">Ambiente 3D explorável</p>
+                  </div>
+                  <button type="button" class="interior-icon-circle interior-zen-circle" id="interior-zen-toggle"
+                    aria-pressed="false" aria-label="Ocultar interface do tour 3D" title="Ocultar interface">
+                    <svg class="lucide icon-eye-open" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" />
+                      <circle cx="12" cy="12" r="3" />
+                    </svg>
+                    <svg class="lucide icon-eye-closed" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="m15 18-.722-3.25" />
+                      <path d="M2 8a10.645 10.645 0 0 0 20 0" />
+                      <path d="m20 15-1.726-2.05" />
+                      <path d="m4 15 1.726-2.05" />
+                      <path d="m9 18 .722-3.25" />
+                    </svg>
+                  </button>
+                </div>
               </div>
 
-              <div class="interior-ui__footer">
-                <div class="interior-ui__controls" role="group" aria-label="Ângulos do ambiente interno">
-                  <button type="button" class="chip-btn is-active" data-view="geral">Visão geral</button>
-                  <button type="button" class="chip-btn" data-view="poltronas">Poltronas</button>
-                  <button type="button" class="chip-btn" data-view="balcao">Balcão</button>
-                  <button type="button" class="chip-btn" data-view="janela">Luz da tarde</button>
-                </div>
+              <audio id="interior-audio" src="assets/musica-ambiente-3d.mp3" loop preload="auto"></audio>
 
-                <div class="interior-ui__traits">
-                  <div class="trait-item">
-                    <h3>Cadeiras confortáveis</h3>
-                    <p>Assentos macios para ficar o tempo que precisar, com a mente tranquila.</p>
+              <div class="interior-ui__traits" id="interior-traits">
+                <article class="trait-card trait-card--cadeiras" data-trait-card="cadeiras" aria-hidden="true">
+                  <h3>Cadeiras confortáveis</h3>
+                  <p>Assentos macios para ficar o tempo que precisar, com a mente tranquila.</p>
+                </article>
+                <article class="trait-card trait-card--luz" data-trait-card="luz" aria-hidden="true">
+                  <h3>Iluminação quente</h3>
+                  <p>Iluminação baixa e agradavel, pensada para descansar os olhos e clima do seu dia.</p>
+                </article>
+                <article class="trait-card trait-card--sofa" data-trait-card="sofa" aria-hidden="true">
+                  <h3>Sofá aconchegante</h3>
+                  <p>Para descansar corpo e mente, clarear pensamentos e até ler sem pressa, página por página.</p>
+                </article>
+
+                <button type="button" class="sofa-sit-btn" id="sofa-sit-btn" aria-hidden="true" aria-pressed="false">
+                  <span class="sofa-sit-btn__dot" aria-hidden="true"></span>
+                  <span class="sofa-sit-btn__label">Sentar no sofá</span>
+                </button>
+              </div>
+
+              <div class="interior-ui__footer wrap">
+                <div class="interior-ui__controls" id="interior-controls" role="group" aria-label="Pontos de destaque do ambiente interno">
+                  <!-- Superfície SVG com entalhe côncavo móvel + protuberância fundida -->
+                  <svg class="controls-bar-svg" id="controls-bar-svg" aria-hidden="true" focusable="false">
+                    <path class="controls-bar-path" id="controls-bar-path" d="" />
+                  </svg>
+
+                  <!-- Indicador circular elevado (desprende do entalhe no destino) -->
+                  <div class="controls-orb" id="controls-orb" aria-hidden="true">
+                    <svg class="controls-orb-icon" id="controls-orb-icon" viewBox="0 0 24 24" aria-hidden="true"></svg>
                   </div>
-                  <div class="trait-item">
-                    <h3>Luz quente</h3>
-                    <p>Iluminação baixa e acolhedora, pensada para descansar os olhos.</p>
-                  </div>
-                  <div class="trait-item">
-                    <h3>Ambiente silencioso</h3>
-                    <p>Um espaço seguro longe do barulho da rua, feito para desacelerar.</p>
-                  </div>
+
+                  <button type="button" class="controls-item is-active" data-view="geral">
+                    <span class="controls-item__icon" aria-hidden="true">
+                      <svg class="lucide" viewBox="0 0 24 24">
+                        <circle cx="12" cy="12" r="9" />
+                        <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" />
+                      </svg>
+                    </span>
+                    <span class="controls-item__label">Visão geral</span>
+                  </button>
+
+                  <button type="button" class="controls-item" data-view="cadeiras">
+                    <span class="controls-item__icon" aria-hidden="true">
+                      <svg class="lucide" viewBox="0 0 24 24">
+                        <path d="M19 9V6a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v3" />
+                        <path d="M3 16a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5a2 2 0 0 0-4 0v1.5a.5.5 0 0 1-.5.5h-9a.5.5 0 0 1-.5-.5V11a2 2 0 0 0-4 0z" />
+                        <path d="M5 18v2" />
+                        <path d="M19 18v2" />
+                      </svg>
+                    </span>
+                    <span class="controls-item__label">Cadeiras</span>
+                  </button>
+
+                  <button type="button" class="controls-item" data-view="sofa">
+                    <span class="controls-item__icon" aria-hidden="true">
+                      <svg class="lucide" viewBox="0 0 24 24">
+                        <path d="M20 9V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v3" />
+                        <path d="M2 11v5a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5a2 2 0 0 0-4 0v2H6v-2a2 2 0 0 0-4 0Z" />
+                        <path d="M4 18v2" />
+                        <path d="M20 18v2" />
+                        <path d="M12 4v9" />
+                      </svg>
+                    </span>
+                    <span class="controls-item__label">Sofá</span>
+                  </button>
+
+                  <button type="button" class="controls-item" data-view="luz">
+                    <span class="controls-item__icon" aria-hidden="true">
+                      <svg class="lucide" viewBox="0 0 24 24">
+                        <circle cx="12" cy="12" r="4" />
+                        <path d="M12 2v2" />
+                        <path d="M12 20v2" />
+                        <path d="m4.93 4.93 1.41 1.41" />
+                        <path d="m17.66 17.66 1.41 1.41" />
+                        <path d="M2 12h2" />
+                        <path d="M20 12h2" />
+                        <path d="m6.34 17.66-1.41 1.41" />
+                        <path d="m19.07 4.93-1.41 1.41" />
+                      </svg>
+                    </span>
+                    <span class="controls-item__label">Luz</span>
+                  </button>
                 </div>
               </div>
             </div>
@@ -299,7 +395,7 @@
               </div>
             </div>
 
-            <audio id="cafe-audio" src="assets/musica-para-um-cafe.mp3" loop preload="metadata"></audio>
+            <audio id="cafe-audio" src="assets/musica-para-um-cafe.mp3" loop preload="auto"></audio>
 
             <p class="cup-stage__note">
               Trilha oficial da seção Cafés. Controle opcional para ouvir no seu ritmo.
@@ -638,11 +734,19 @@
     </div>
   </footer>
 
-  <!-- Bibliotecas de experiência (Lenis, GSAP + ScrollTrigger, Three.js) -->
+  <!-- Bibliotecas de experiência (Lenis, GSAP + ScrollTrigger, Three.js ES Module + Tour 3D) -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
   <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.18/dist/lenis.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js" defer></script>
-  <script src="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.min.js" defer></script>
+  <script type="module" src="tour3d.js"></script>
   <script src="script.js" defer></script>
 </body>
 

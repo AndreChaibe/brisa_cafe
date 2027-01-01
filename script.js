@@ -279,48 +279,220 @@
           });
       };
 
-      // Acompanha carregamento real dos recursos com fallback seguro
-      const resourcesReady = new Promise((resolve) => {
-        if (document.readyState === "complete") {
-          resolve();
-          return;
-        }
-        const finish = () => {
-          window.clearTimeout(fallbackTimer);
-          resolve();
-        };
-        const fallbackTimer = window.setTimeout(finish, 2200);
-        window.addEventListener("load", finish, { once: true });
-      });
+      // Acompanha carregamento REAL de todos os recursos antes de concluir o loading:
+      // 1) Documento + fontes, 2) Imagens (DOM + CSS), 3) Vídeo da Hero, 4) Músicas, 5) Modelo 3D GLB
+      const withTimeout = (promise, ms) =>
+        Promise.race([
+          promise,
+          new Promise((resolve) => window.setTimeout(resolve, ms))
+        ]);
+
+      const waitForWindowLoad = () =>
+        new Promise((resolve) => {
+          if (document.readyState === "complete") {
+            resolve();
+            return;
+          }
+          window.addEventListener("load", resolve, { once: true });
+        });
+
+      const waitForFonts = () =>
+        document.fonts && document.fonts.ready
+          ? withTimeout(document.fonts.ready.catch(() => {}), 5000)
+          : Promise.resolve();
+
+      const waitForImage = (img) =>
+        withTimeout(
+          new Promise((resolve) => {
+            const done = () => {
+              if (typeof img.decode === "function") {
+                img.decode().catch(() => {}).finally(resolve);
+              } else {
+                resolve();
+              }
+            };
+            if (img.complete && img.naturalWidth > 0) {
+              done();
+              return;
+            }
+            img.addEventListener("load", done, { once: true });
+            img.addEventListener("error", resolve, { once: true });
+          }),
+          6000
+        );
+
+      const waitForCssImage = (url) => {
+        const img = new Image();
+        img.decoding = "async";
+        img.src = url;
+        return waitForImage(img);
+      };
+
+      const waitForMediaElement = (mediaEl, minReadyState = 3, timeoutMs = 8000) => {
+        if (!mediaEl) return Promise.resolve();
+        return withTimeout(
+          new Promise((resolve) => {
+            if (mediaEl.readyState >= minReadyState) {
+              resolve();
+              return;
+            }
+            const finish = () => {
+              mediaEl.removeEventListener("canplaythrough", finish);
+              mediaEl.removeEventListener("canplay", finish);
+              mediaEl.removeEventListener("loadeddata", finish);
+              mediaEl.removeEventListener("error", finish);
+              resolve();
+            };
+            mediaEl.addEventListener("canplaythrough", finish, { once: true });
+            mediaEl.addEventListener("canplay", finish, { once: true });
+            if (minReadyState <= 2) {
+              mediaEl.addEventListener("loadeddata", finish, { once: true });
+            }
+            mediaEl.addEventListener("error", finish, { once: true });
+            if (mediaEl.readyState === 0) {
+              try {
+                mediaEl.load();
+              } catch {}
+            }
+          }),
+          timeoutMs
+        );
+      };
+
+      const waitForTour3D = (onProgress) =>
+        withTimeout(
+          new Promise((resolve) => {
+            if (window.__brisaTour3DReady || window.BrisaTour3D?.isLoaded?.()) {
+              onProgress?.(1);
+              resolve();
+              return;
+            }
+            if (typeof window.__brisaTour3DProgress === "number") {
+              onProgress?.(window.__brisaTour3DProgress);
+            }
+            const handleProgress = (e) => {
+              if (e?.detail && typeof e.detail.progress === "number") {
+                onProgress?.(e.detail.progress);
+              }
+            };
+            const finish = () => {
+              window.removeEventListener("brisa:tour3d-progress", handleProgress);
+              window.removeEventListener("brisa:tour3d-ready", finish);
+              onProgress?.(1);
+              resolve();
+            };
+            window.addEventListener("brisa:tour3d-progress", handleProgress);
+            window.addEventListener("brisa:tour3d-ready", finish, { once: true });
+            if (window.BrisaTour3D?.whenReady) {
+              window.BrisaTour3D.whenReady().then(finish);
+            }
+          }),
+          14000
+        );
+
+      // Pesos proporcionais ao impacto real de carregamento
+      const weights = {
+        doc: 0.12,
+        images: 0.18,
+        video: 0.20,
+        audio: 0.15,
+        model3d: 0.35
+      };
+      const progressParts = {
+        doc: 0,
+        images: 0,
+        video: 0,
+        audio: 0,
+        model3d: 0
+      };
 
       const syncPct = () => {
         loaderPct.textContent = formatLoaderPct(loaderState.p * 100);
       };
 
-      waveRafId = window.requestAnimationFrame(updateWaveClip);
+      let targetRealProgress = 0;
+      let progressTween = null;
 
-      // Fase 2: Progresso não linear com pausas, saltos secos e subidas fluidas
-      const tlProgress = gsap.timeline({
-        onUpdate: syncPct
+      const updateRealProgress = () => {
+        const total =
+          progressParts.doc * weights.doc +
+          progressParts.images * weights.images +
+          progressParts.video * weights.video +
+          progressParts.audio * weights.audio +
+          progressParts.model3d * weights.model3d;
+        // Mantém teto de 0.96 até todas as promises concluírem juntas
+        targetRealProgress = Math.max(targetRealProgress, Math.min(0.96, total));
+        if (loaderState.p < targetRealProgress) {
+          progressTween?.kill();
+          progressTween = gsap.to(loaderState, {
+            p: targetRealProgress,
+            duration: 0.42,
+            ease: "power2.out",
+            onUpdate: syncPct
+          });
+        }
+      };
+
+      const docTask = Promise.all([waitForWindowLoad(), waitForFonts()]).then(() => {
+        progressParts.doc = 1;
+        updateRealProgress();
       });
 
-      tlProgress
-        .to(loaderState, { p: 0.17, duration: 0.34, ease: "power3.out" })
-        .to({}, { duration: 0.28 })
-        .to(loaderState, { p: 0.44, duration: 0.26, ease: "power4.out" })
-        .to({}, { duration: 0.24 })
-        .to(loaderState, { p: 0.76, duration: 0.42, ease: "power2.inOut" })
-        .add(() => {
-          resourcesReady.then(() => {
-            gsap.to(loaderState, {
-              p: 1,
-              duration: 0.34,
-              ease: "power3.out",
-              onUpdate: syncPct,
-              onComplete: startExitSequence
-            });
-          });
+      const domImages = Array.from(document.querySelectorAll("img"));
+      const cssImages = ["assets/background-de-madeira-de-mesa.jpeg"];
+      const totalImages = domImages.length + cssImages.length;
+      let loadedImages = 0;
+      const markImageDone = () => {
+        loadedImages++;
+        progressParts.images = totalImages > 0 ? loadedImages / totalImages : 1;
+        updateRealProgress();
+      };
+      const imagesTask = Promise.all([
+        ...domImages.map((img) => waitForImage(img).then(markImageDone)),
+        ...cssImages.map((url) => waitForCssImage(url).then(markImageDone))
+      ]);
+
+      const videoTask = waitForMediaElement(document.getElementById("hero-video"), 3, 9000).then(() => {
+        progressParts.video = 1;
+        updateRealProgress();
+      });
+
+      const audioEls = [
+        document.getElementById("interior-audio"),
+        document.getElementById("cafe-audio")
+      ].filter(Boolean);
+      let loadedAudios = 0;
+      const audioTask = Promise.all(
+        audioEls.map((el) =>
+          waitForMediaElement(el, 3, 7000).then(() => {
+            loadedAudios++;
+            progressParts.audio = audioEls.length > 0 ? loadedAudios / audioEls.length : 1;
+            updateRealProgress();
+          })
+        )
+      );
+
+      const model3DTask = waitForTour3D((ratio) => {
+        progressParts.model3d = clamp(ratio, 0, 1);
+        updateRealProgress();
+      });
+
+      // Tempo mínimo curto para a animação líquida ser apreciada mesmo com cache local
+      const minShowcaseTime = new Promise((resolve) => window.setTimeout(resolve, 1100));
+
+      waveRafId = window.requestAnimationFrame(updateWaveClip);
+
+      // Só libera a página depois que TODOS os recursos reais terminarem de carregar
+      Promise.all([docTask, imagesTask, videoTask, audioTask, model3DTask, minShowcaseTime]).then(() => {
+        progressTween?.kill();
+        gsap.to(loaderState, {
+          p: 1,
+          duration: 0.45,
+          ease: "power3.out",
+          onUpdate: syncPct,
+          onComplete: startExitSequence
         });
+      });
     } else {
       pageLoader.classList.add("is-gone");
     }
@@ -366,6 +538,8 @@
   let targetVideoTime = 0;
   let currentVideoTime = 0;
   let interiorRevealed = prefersReducedMotion;
+  let interiorInteractiveReady = prefersReducedMotion;
+  let syncHeaderTheme = () => {};
 
   const onVideoReady = () => {
     videoReady = true;
@@ -461,14 +635,25 @@
       const sampleY = Math.max(24, headerRect.top + headerRect.height * 0.5);
       const dirRect = directionsSection.getBoundingClientRect();
       const footerRect = footerSection ? footerSection.getBoundingClientRect() : null;
+      const conceptRect = conceptSection ? conceptSection.getBoundingClientRect() : null;
+      const cafesRect = cafesSection ? cafesSection.getBoundingClientRect() : null;
 
       const overDirections = dirRect.top <= sampleY && dirRect.bottom > sampleY;
       const overFooter = footerRect ? footerRect.top <= sampleY : false;
-      const useLightTheme = overDirections && !overFooter;
+      const overConcept3D = Boolean(
+        interiorInteractiveReady &&
+        conceptRect &&
+        conceptRect.top <= sampleY &&
+        conceptRect.bottom > sampleY &&
+        (!cafesRect || cafesRect.top > sampleY)
+      );
+      const useLightTheme = (overDirections && !overFooter) || overConcept3D;
 
       siteHeader.classList.toggle("on-light", useLightTheme);
       siteHeader.classList.toggle("on-dark", !useLightTheme);
+      siteHeader.classList.toggle("on-3d", overConcept3D);
     };
+    syncHeaderTheme = updateHeaderTheme;
 
     const updateHeaderVisibility = () => {
       headerTicking = false;
@@ -714,9 +899,21 @@
             interiorRevealed = p > 0.72;
             // Só libera e exibe a UI de interação depois que a máscara (0.76 -> 0.86) sumir totalmente
             const interactiveReady = p >= 0.87;
+            const interactiveChanged = interactiveReady !== interiorInteractiveReady;
+            interiorInteractiveReady = interactiveReady;
             interiorStage.setAttribute("data-interactive", String(interactiveReady));
             interiorUI.classList.toggle("is-visible", interactiveReady);
             interiorUI.setAttribute("aria-hidden", String(!interactiveReady));
+            if (interactiveChanged) {
+              syncHeaderTheme();
+            }
+            const cafesCoveringNow = cafesSection ? cafesSection.getBoundingClientRect().top <= window.innerHeight * 0.25 : false;
+            if (window.BrisaTour3D) {
+              if (interactiveReady && visibility.concept && !cafesCoveringNow) {
+                window.BrisaTour3D.setActive(true);
+              }
+              window.BrisaTour3D.setUIReady?.(interactiveReady && visibility.concept && !cafesCoveringNow);
+            }
           }
         }
       });
@@ -954,6 +1151,7 @@
 
     mm.add("(prefers-reduced-motion: reduce), (max-height: 540px)", () => {
       interiorRevealed = true;
+      interiorInteractiveReady = true;
       interiorStage.setAttribute("data-interactive", "true");
       interiorUI.classList.add("is-visible");
       interiorUI.setAttribute("aria-hidden", "false");
@@ -973,6 +1171,7 @@
     window.addEventListener("load", () => ScrollTrigger.refresh(), { once: true });
   } else if (prefersReducedMotion) {
     interiorRevealed = true;
+    interiorInteractiveReady = true;
     interiorStage.setAttribute("data-interactive", "true");
     interiorUI.classList.add("is-visible");
     interiorUI.setAttribute("aria-hidden", "false");
@@ -982,37 +1181,11 @@
   }
 
   /* -------------------------------------------------------------------
-     5. Renderizador 3D estilizado do interior (Canvas 2D com perspectiva)
+     5. Utilitários de resolução de Canvas & delegação para Tour 3D WebGL
      ------------------------------------------------------------------- */
   const interiorCanvas = document.getElementById("interior-canvas");
-  const iCtx = interiorCanvas.getContext("2d");
 
-  const viewPresets = {
-    geral: { yaw: 0, pitch: 0.04, zoom: 1.0 },
-    poltronas: { yaw: -0.32, pitch: 0.09, zoom: 1.14 },
-    balcao: { yaw: 0.34, pitch: 0.03, zoom: 1.12 },
-    janela: { yaw: -0.18, pitch: -0.02, zoom: 1.08 }
-  };
-
-  let targetYaw = 0;
-  let targetPitch = 0.04;
-  let targetZoom = 1.0;
-  let curYaw = 0;
-  let curPitch = 0.04;
-  let curZoom = 1.0;
-  let isDraggingRoom = false;
-  let lastPointerX = 0;
-  let lastPointerY = 0;
-
-  const dustMotes = Array.from({ length: 28 }, (_, i) => ({
-    x: (Math.sin(i * 17.3) * 0.5 + 0.5),
-    y: (Math.cos(i * 9.7) * 0.5 + 0.5),
-    r: 1 + (i % 3) * 0.7,
-    speed: 0.008 + (i % 5) * 0.0025,
-    phase: i * 1.1
-  }));
-
-  // Redimensiona canvases apenas no carregamento e no resize (zero reflow por frame)
+  // Redimensiona canvases 2D apenas no carregamento e no resize (zero reflow por frame)
   const canvasSizeCache = new WeakMap();
   const syncCanvasResolution = (canvas, maxDpr = 1.5) => {
     const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
@@ -1032,334 +1205,13 @@
     return canvasSizeCache.get(canvas) || syncCanvasResolution(canvas);
   };
 
-  const drawInteriorScene = (timeSec) => {
-    const { w, h } = resizeCanvasToDisplay(interiorCanvas);
-    iCtx.save();
-    iCtx.clearRect(0, 0, w, h);
-
-    const cx = w * 0.5;
-    const cy = h * 0.52;
-    const panX = curYaw * w * 0.24;
-    const panY = curPitch * h * 0.16;
-
-    iCtx.translate(cx, cy);
-    iCtx.scale(curZoom, curZoom);
-    iCtx.translate(-cx, -cy);
-
-    // Parede de fundo
-    const wallGrad = iCtx.createLinearGradient(0, 0, 0, h * 0.72);
-    wallGrad.addColorStop(0, "#48251d");
-    wallGrad.addColorStop(0.45, "#744337");
-    wallGrad.addColorStop(1, "#9a6b52");
-    iCtx.fillStyle = wallGrad;
-    iCtx.fillRect(0, 0, w, h * 0.72);
-
-    // Teto quente
-    const ceilGrad = iCtx.createLinearGradient(0, 0, 0, h * 0.24);
-    ceilGrad.addColorStop(0, "#2f1914");
-    ceilGrad.addColorStop(1, "#48251d");
-    iCtx.fillStyle = ceilGrad;
-    iCtx.beginPath();
-    iCtx.moveTo(0, 0);
-    iCtx.lineTo(w, 0);
-    iCtx.lineTo(w, h * 0.22 + panY * 0.25);
-    iCtx.lineTo(0, h * 0.22 + panY * 0.25);
-    iCtx.closePath();
-    iCtx.fill();
-
-    // Piso de madeira com perspectiva
-    const floorY = h * 0.64 + panY * 0.3;
-    const floorGrad = iCtx.createLinearGradient(0, floorY, 0, h);
-    floorGrad.addColorStop(0, "#5a3528");
-    floorGrad.addColorStop(0.5, "#49291e");
-    floorGrad.addColorStop(1, "#361e18");
-    iCtx.fillStyle = floorGrad;
-    iCtx.fillRect(0, floorY, w, h - floorY);
-
-    iCtx.strokeStyle = "rgba(236, 220, 157, 0.06)";
-    iCtx.lineWidth = 1.2;
-    for (let i = -8; i <= 8; i++) {
-      const topX = cx + i * w * 0.045 + panX * 0.35;
-      const botX = cx + i * w * 0.14 + panX * 0.9;
-      iCtx.beginPath();
-      iCtx.moveTo(topX, floorY);
-      iCtx.lineTo(botX, h);
-      iCtx.stroke();
+  // O controle de câmera, drag, presets e renderização WebGL é feito por tour3d.js (window.BrisaTour3D)
+  const drawInteriorScene = () => {
+    if (window.BrisaTour3D) {
+      window.BrisaTour3D.setActive(true);
+      window.BrisaTour3D.render();
     }
-
-    // Janela à esquerda com luz dourada
-    const winX = w * 0.13 + panX * 0.45;
-    const winY = h * 0.21 + panY * 0.3;
-    const winW = w * 0.2;
-    const winH = h * 0.36;
-
-    const sunGlow = iCtx.createLinearGradient(winX, winY, winX + winW * 1.6, floorY + h * 0.28);
-    sunGlow.addColorStop(0, "rgba(236, 220, 157, 0.26)");
-    sunGlow.addColorStop(0.6, "rgba(218, 194, 166, 0.08)");
-    sunGlow.addColorStop(1, "rgba(218, 194, 166, 0)");
-    iCtx.fillStyle = sunGlow;
-    iCtx.beginPath();
-    iCtx.moveTo(winX, winY);
-    iCtx.lineTo(winX + winW, winY);
-    iCtx.lineTo(winX + winW * 2.2, h * 0.95);
-    iCtx.lineTo(winX - winW * 0.15, h * 0.95);
-    iCtx.closePath();
-    iCtx.fill();
-
-    const skyGrad = iCtx.createLinearGradient(winX, winY, winX, winY + winH);
-    skyGrad.addColorStop(0, "#ecdc9d");
-    skyGrad.addColorStop(1, "#b58963");
-    iCtx.fillStyle = skyGrad;
-    iCtx.beginPath();
-    iCtx.roundRect(winX, winY, winW, winH, [winW * 0.45, winW * 0.45, 6, 6]);
-    iCtx.fill();
-
-    iCtx.strokeStyle = "#48251d";
-    iCtx.lineWidth = Math.max(4, w * 0.005);
-    iCtx.stroke();
-
-    iCtx.beginPath();
-    iCtx.moveTo(winX + winW * 0.5, winY);
-    iCtx.lineTo(winX + winW * 0.5, winY + winH);
-    iCtx.moveTo(winX, winY + winH * 0.55);
-    iCtx.lineTo(winX + winW, winY + winH * 0.55);
-    iCtx.stroke();
-
-    // Balcão de madeira à direita
-    const barX = w * 0.61 + panX * 0.5;
-    const barY = floorY - h * 0.14;
-    const barW = w * 0.28;
-    const barH = h * 0.22;
-
-    iCtx.fillStyle = "#5c3628";
-    iCtx.fillRect(barX, barY - h * 0.16, barW, h * 0.014);
-    iCtx.fillRect(barX, barY - h * 0.08, barW, h * 0.014);
-
-    for (let j = 0; j < 6; j++) {
-      const px = barX + barW * (0.1 + j * 0.14);
-      const ph = h * (0.042 + (j % 3) * 0.01);
-      iCtx.fillStyle = j % 2 === 0 ? "#dac2a6" : "#b58963";
-      iCtx.beginPath();
-      iCtx.roundRect(px, barY - h * 0.16 - ph, barW * 0.07, ph, 5);
-      iCtx.fill();
-    }
-
-    const counterGrad = iCtx.createLinearGradient(barX, barY, barX, barY + barH);
-    counterGrad.addColorStop(0, "#8d5e43");
-    counterGrad.addColorStop(1, "#543022");
-    iCtx.fillStyle = counterGrad;
-    iCtx.beginPath();
-    iCtx.roundRect(barX, barY, barW, barH, [8, 8, 0, 0]);
-    iCtx.fill();
-
-    iCtx.fillStyle = "#e6d3bd";
-    iCtx.fillRect(barX - 6, barY - 6, barW + 12, 10);
-
-    // Quadro sutil na parede central
-    const frameX = w * 0.42 + panX * 0.4;
-    const frameY = h * 0.28 + panY * 0.25;
-    const frameW = w * 0.13;
-    const frameH = h * 0.2;
-    iCtx.fillStyle = "#48251d";
-    iCtx.fillRect(frameX - 8, frameY - 8, frameW + 16, frameH + 16);
-    iCtx.fillStyle = "#e6d3bd";
-    iCtx.fillRect(frameX, frameY, frameW, frameH);
-    iCtx.strokeStyle = "#65382e";
-    iCtx.lineWidth = Math.max(2, w * 0.0028);
-    iCtx.beginPath();
-    iCtx.arc(frameX + frameW * 0.5, frameY + frameH * 0.52, frameW * 0.26, Math.PI, 0);
-    iCtx.stroke();
-    iCtx.beginPath();
-    iCtx.moveTo(frameX + frameW * 0.2, frameY + frameH * 0.62);
-    iCtx.quadraticCurveTo(
-      frameX + frameW * 0.42,
-      frameY + frameH * 0.52,
-      frameX + frameW * 0.8,
-      frameY + frameH * 0.6
-    );
-    iCtx.stroke();
-
-    // Poltronas e mesa em primeiro plano
-    const drawArmchair = (x, y, scale, flip = 1) => {
-      iCtx.save();
-      iCtx.translate(x, y);
-      iCtx.scale(scale * flip, scale);
-      iCtx.fillStyle = "rgba(28, 13, 10, 0.34)";
-      iCtx.beginPath();
-      iCtx.ellipse(0, 62, 58, 13, 0, 0, Math.PI * 2);
-      iCtx.fill();
-      iCtx.strokeStyle = "#3f2218";
-      iCtx.lineWidth = 7;
-      iCtx.lineCap = "round";
-      iCtx.beginPath();
-      iCtx.moveTo(-34, 24);
-      iCtx.lineTo(-42, 60);
-      iCtx.moveTo(34, 24);
-      iCtx.lineTo(42, 60);
-      iCtx.stroke();
-      iCtx.fillStyle = "#dac2a6";
-      iCtx.beginPath();
-      iCtx.roundRect(-48, -42, 96, 62, [34, 34, 16, 16]);
-      iCtx.fill();
-      iCtx.fillStyle = "#e6d3bd";
-      iCtx.beginPath();
-      iCtx.roundRect(-52, 6, 104, 28, 14);
-      iCtx.fill();
-      iCtx.fillStyle = "#cbb090";
-      iCtx.beginPath();
-      iCtx.roundRect(-56, -8, 22, 36, 10);
-      iCtx.fill();
-      iCtx.restore();
-    };
-
-    const tableCenterX = w * 0.44 + panX * 0.85;
-    const tableCenterY = floorY + h * 0.08 + panY * 0.45;
-    const scaleBase = Math.min(w / 1280, h / 720) * 1.15;
-
-    drawArmchair(tableCenterX - 125 * scaleBase, tableCenterY + 6 * scaleBase, scaleBase, 1);
-    drawArmchair(tableCenterX + 125 * scaleBase, tableCenterY + 6 * scaleBase, scaleBase, -1);
-
-    iCtx.save();
-    iCtx.translate(tableCenterX, tableCenterY);
-    iCtx.fillStyle = "rgba(28, 13, 10, 0.36)";
-    iCtx.beginPath();
-    iCtx.ellipse(0, 68 * scaleBase, 68 * scaleBase, 14 * scaleBase, 0, 0, Math.PI * 2);
-    iCtx.fill();
-    iCtx.fillStyle = "#48251d";
-    iCtx.fillRect(-10 * scaleBase, -6 * scaleBase, 20 * scaleBase, 72 * scaleBase);
-    iCtx.fillStyle = "#b58963";
-    iCtx.beginPath();
-    iCtx.ellipse(0, -10 * scaleBase, 84 * scaleBase, 20 * scaleBase, 0, 0, Math.PI * 2);
-    iCtx.fill();
-    iCtx.fillStyle = "#cbb090";
-    iCtx.beginPath();
-    iCtx.ellipse(0, -14 * scaleBase, 80 * scaleBase, 16 * scaleBase, 0, 0, Math.PI * 2);
-    iCtx.fill();
-
-    iCtx.fillStyle = "#e6d3bd";
-    iCtx.beginPath();
-    iCtx.roundRect(-10 * scaleBase, -30 * scaleBase, 20 * scaleBase, 14 * scaleBase, [2, 2, 6, 6]);
-    iCtx.fill();
-    iCtx.strokeStyle = "rgba(236, 220, 157, 0.45)";
-    iCtx.lineWidth = 2;
-    const steamShift = Math.sin(timeSec * 1.1) * 4 * scaleBase;
-    iCtx.beginPath();
-    iCtx.moveTo(-2 * scaleBase, -34 * scaleBase);
-    iCtx.quadraticCurveTo(steamShift, -48 * scaleBase, -3 * scaleBase, -60 * scaleBase);
-    iCtx.stroke();
-    iCtx.restore();
-
-    // Planta à direita
-    const plantX = w * 0.87 + panX * 0.95;
-    const plantY = floorY + h * 0.08 + panY * 0.45;
-    iCtx.save();
-    iCtx.translate(plantX, plantY);
-    iCtx.fillStyle = "#cbb090";
-    iCtx.beginPath();
-    iCtx.roundRect(-24 * scaleBase, 0, 48 * scaleBase, 56 * scaleBase, [8, 8, 18, 18]);
-    iCtx.fill();
-    iCtx.fillStyle = "#5c6848";
-    const leaves = [-24, -10, 4, 18, 28];
-    leaves.forEach((deg, idx) => {
-      iCtx.save();
-      const sway = Math.sin(timeSec * 0.7 + idx) * 0.03;
-      iCtx.rotate((deg * Math.PI) / 180 + sway);
-      iCtx.beginPath();
-      iCtx.ellipse(0, -48 * scaleBase, 14 * scaleBase, 42 * scaleBase, 0, 0, Math.PI * 2);
-      iCtx.fill();
-      iCtx.restore();
-    });
-    iCtx.restore();
-
-    // Luminárias pendentes
-    const drawLamp = (lx, cordLen) => {
-      const x = lx + panX * 0.65;
-      const y = cordLen + panY * 0.2;
-      const cone = iCtx.createRadialGradient(x, y + 18, 10, x, y + 120, h * 0.42);
-      cone.addColorStop(0, "rgba(236, 220, 157, 0.36)");
-      cone.addColorStop(0.45, "rgba(218, 194, 166, 0.12)");
-      cone.addColorStop(1, "rgba(218, 194, 166, 0)");
-      iCtx.fillStyle = cone;
-      iCtx.beginPath();
-      iCtx.arc(x, y + 120, h * 0.42, 0, Math.PI * 2);
-      iCtx.fill();
-
-      iCtx.strokeStyle = "#2b1611";
-      iCtx.lineWidth = 2.5;
-      iCtx.beginPath();
-      iCtx.moveTo(x, 0);
-      iCtx.lineTo(x, y);
-      iCtx.stroke();
-
-      iCtx.fillStyle = "#361e18";
-      iCtx.beginPath();
-      iCtx.arc(x, y + 18, 34 * scaleBase, Math.PI, 0);
-      iCtx.closePath();
-      iCtx.fill();
-
-      iCtx.fillStyle = "#ecdc9d";
-      iCtx.beginPath();
-      iCtx.ellipse(x, y + 19, 28 * scaleBase, 6 * scaleBase, 0, 0, Math.PI * 2);
-      iCtx.fill();
-    };
-
-    drawLamp(w * 0.44, h * 0.24);
-    drawLamp(w * 0.74, h * 0.21);
-
-    // Partículas lentas de luz
-    iCtx.fillStyle = "rgba(236, 220, 157, 0.26)";
-    dustMotes.forEach((m) => {
-      const mx = ((m.x + timeSec * m.speed * 0.4) % 1) * w;
-      const my = (m.y + Math.sin(timeSec * 0.4 + m.phase) * 0.02) * h * 0.8;
-      iCtx.beginPath();
-      iCtx.arc(mx, my, m.r, 0, Math.PI * 2);
-      iCtx.fill();
-    });
-
-    // Vinheta suave
-    const vig = iCtx.createRadialGradient(cx, cy, h * 0.28, cx, cy, Math.max(w, h) * 0.72);
-    vig.addColorStop(0, "rgba(0,0,0,0)");
-    vig.addColorStop(1, "rgba(38, 19, 14, 0.5)");
-    iCtx.fillStyle = vig;
-    iCtx.fillRect(0, 0, w, h);
-
-    iCtx.restore();
   };
-
-  interiorStage.addEventListener("pointerdown", (e) => {
-    if (interiorStage.getAttribute("data-interactive") !== "true") return;
-    isDraggingRoom = true;
-    lastPointerX = e.clientX;
-    lastPointerY = e.clientY;
-    interiorStage.setPointerCapture?.(e.pointerId);
-  });
-
-  interiorStage.addEventListener("pointermove", (e) => {
-    if (!isDraggingRoom) return;
-    const dx = (e.clientX - lastPointerX) / Math.max(300, window.innerWidth);
-    const dy = (e.clientY - lastPointerY) / Math.max(300, window.innerHeight);
-    lastPointerX = e.clientX;
-    lastPointerY = e.clientY;
-    targetYaw = clamp(targetYaw + dx * 1.4, -0.45, 0.45);
-    targetPitch = clamp(targetPitch + dy * 0.9, -0.14, 0.16);
-  });
-
-  const endRoomDrag = () => {
-    isDraggingRoom = false;
-  };
-  interiorStage.addEventListener("pointerup", endRoomDrag);
-  interiorStage.addEventListener("pointercancel", endRoomDrag);
-
-  viewButtons.forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const preset = viewPresets[btn.dataset.view];
-      if (!preset) return;
-      targetYaw = preset.yaw;
-      targetPitch = preset.pitch;
-      targetZoom = preset.zoom;
-      viewButtons.forEach((b) => b.classList.toggle("is-active", b === btn));
-    });
-  });
 
   /* -------------------------------------------------------------------
      6. Cafés — Xícara interativa, colher para mexer e música opcional
@@ -1734,6 +1586,7 @@
 
   const startAudio = async () => {
     try {
+      window.BrisaTour3D?.stopAmbientAudio?.();
       clearAudioFade();
       cafeAudio.volume = 0;
       await cafeAudio.play();
@@ -1742,6 +1595,12 @@
     } catch {
       setAudioUI(false);
       audioLabel.textContent = "Toque novamente para ouvir";
+    }
+  };
+
+  window.BrisaCafeAudio = {
+    stop: () => {
+      if (audioPlaying) stopAudio();
     }
   };
 
@@ -1859,7 +1718,7 @@
      8. Renderização sob demanda dos canvases e vídeo (no ticker do GSAP)
      ------------------------------------------------------------------- */
   const syncAllCanvasSizes = () => {
-    syncCanvasResolution(interiorCanvas, 1.5);
+    // O tamanho do #interior-canvas agora é gerenciado pelo WebGLRenderer em tour3d.js
     syncCanvasResolution(cupCanvas, 1.75);
   };
   syncAllCanvasSizes();
@@ -1882,12 +1741,17 @@
       drawConceptDust(timeSec);
     }
 
-    // Ambiente 3D: só renderiza quando visível e após o overlay começar a abrir
-    if (visibility.concept && interiorRevealed) {
-      curYaw = lerp(curYaw, targetYaw, 0.075);
-      curPitch = lerp(curPitch, targetPitch, 0.075);
-      curZoom = lerp(curZoom, targetZoom, 0.075);
+    // Ambiente 3D: só renderiza enquanto o 3D está visível; áudio inicia assim que a UI ficar disponível
+    const cafesCovering = cafesSection ? cafesSection.getBoundingClientRect().top <= window.innerHeight * 0.25 : false;
+    const tourVisible = visibility.concept && interiorRevealed && !cafesCovering;
+    const tourUIReady = visibility.concept && interiorInteractiveReady && !cafesCovering;
+    if (tourVisible) {
       drawInteriorScene(timeSec);
+    } else if (window.BrisaTour3D) {
+      window.BrisaTour3D.setActive(false);
+    }
+    if (window.BrisaTour3D?.setUIReady) {
+      window.BrisaTour3D.setUIReady(tourUIReady);
     }
 
     // Xícara: só renderiza quando a seção Cafés está visível
